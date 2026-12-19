@@ -18,7 +18,7 @@ SCENARIOS = {
     STALL: {
         "id": STALL,
         "name": "Zebra stops syncing",
-        "description": "Keep RPC available while Zebra falls behind the chain tip.",
+        "description": "Pause block production while Zebra continues to answer RPC.",
         "targets": ["zebra"],
         "expectedRootCause": "zebra",
     },

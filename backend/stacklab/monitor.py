@@ -105,7 +105,7 @@ class Monitor:
             self.restore_pending = True
             if not await self.set_fault(scenario):
                 await self.set_fault(None)
-                raise web.HTTPBadGateway(text="Cannot confirm proxy state")
+                raise web.HTTPBadGateway(text="Cannot confirm fault injection")
             injected = asyncio.get_running_loop().time()
             self.deadline = injected + duration
             # The baseline was just sampled. Observe the fault on a separate
@@ -142,7 +142,7 @@ class Monitor:
         record(
             run,
             "fault_removed" if restored else "restore_failed",
-            "Fault removed" if restored else "Could not confirm recovery. Retrying.",
+            "Fault removed" if restored else "Could not confirm recovery.",
         )
         await self.check(detecting=False)
         observed = "timeToDetectMs" in run
@@ -193,7 +193,7 @@ class Monitor:
     async def close(self):
         if self.restore_pending and not await self.set_fault(None):
             logging.getLogger(__name__).error(
-                "Restore failed. Enable stacklab-zebra in Toxiproxy manually."
+                "Restore failed. Check the regtest stack and proxy state."
             )
 
 

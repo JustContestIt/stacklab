@@ -63,9 +63,15 @@ received its run ID.
 
 ## Real regtest
 
-Live mode supports `zaino-zebra-cut` and `zebra-slow-rpc`. The stalled chain
-and wrong-network wallet remain demo scenarios. An idle manually mined chain
-alone does not establish sync failure.
+Live mode supports `zaino-zebra-cut` and `zebra-slow-rpc`. To also expose
+`zebra-stall`, start the backend with `--mode regtest --allow-regtest-mining`.
+On this disposable chain, each stall experiment generates one block at the
+start and another on recovery, including an early stop. It checks for a
+stationary tip between the two advances while RPC remains available. Use a
+single miner. This models a pause in local block production. It cannot detect
+a real peer sync failure on an idle isolated chain. The wallet network
+mismatch remains a demo-only scenario.
+
 Use an isolated development host with Docker Compose v2.24.4+, Bash, Git,
 curl and OpenSSL. The helper checks out a pinned [Z3 stack](https://github.com/ZcashFoundation/z3/blob/e84ce9fd8e864ff0b2a8a62f6ce14392145db0fb/docs/regtest.md)
 in ignored directory `.z3/`. Reserve Compose project `stacklab-regtest` for
@@ -124,6 +130,8 @@ uv run --locked ruff format --check .
 node tests/http-client.mjs
 # With the dedicated stack up and the backend stopped, test cuts and latency
 STACKLAB_TEST_REGTEST=1 uv run --locked python -m pytest -q
+# Optional, advances the disposable chain by two blocks
+STACKLAB_TEST_MINING=1 uv run --locked python -m pytest -q -k controlled_regtest_stall
 # Against a running regtest backend, exercise both faults with the frontend client
 node tests/http-client.mjs http://127.0.0.1:8080/api --regtest
 ```

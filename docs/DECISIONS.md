@@ -79,3 +79,10 @@ GET /api/diagnostics now includes `mode` with values `demo` or `live-regtest`.
 This is an additive field. The frontend can distinguish simulated data served
 over HTTP from a Docker stack. For earlier backends, treat absent mode as
 unknown. The browser-only mock remains a separate frontend choice.
+
+**2026-12-19 · Codex (regtest) · Opt-in controlled stall.**
+Use `--mode regtest --allow-regtest-mining` for a third live scenario.
+The test verifies local advancement, observes a stationary tip with working
+RPC, then confirms advancement again. Two disposable blocks are generated.
+Ordinary idle regtest chains produce no stall alert. Wallet network mismatch
+remains simulated. Always build the picker from GET /scenarios.

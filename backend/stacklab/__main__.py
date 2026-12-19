@@ -150,7 +150,7 @@ async def websocket(request):
     return ws
 
 
-def create_app(mode="demo"):
+def create_app(mode="demo", *, allow_mining=False):
     app = web.Application(middlewares=[local_only], client_max_size=4096)
 
     async def lifecycle(app):
@@ -162,7 +162,7 @@ def create_app(mode="demo"):
                 channel = await stack.enter_async_context(
                     grpc.aio.insecure_channel(Regtest.endpoints["zaino"])
                 )
-                source = Regtest(session, channel)
+                source = Regtest(session, channel, allow_mining=allow_mining)
             else:
                 source = Demo()
             monitor = app[MONITOR] = Monitor(source)
@@ -201,6 +201,17 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["demo", "regtest"], default="demo")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument(
+        "--allow-regtest-mining",
+        action="store_true",
+        help="Enable the stall experiment on the disposable regtest chain",
+    )
     args = parser.parse_args()
+    if args.allow_regtest_mining and args.mode != "regtest":
+        parser.error("--allow-regtest-mining requires --mode regtest")
     print(f"StackLab mode: {args.mode}")
-    web.run_app(create_app(args.mode), host="127.0.0.1", port=args.port)
+    web.run_app(
+        create_app(args.mode, allow_mining=args.allow_regtest_mining),
+        host="127.0.0.1",
+        port=args.port,
+    )

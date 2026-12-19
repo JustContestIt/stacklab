@@ -5,11 +5,12 @@ import { HttpApi } from "../../frontend/src/api/http.ts";
 
 const client = new HttpApi(process.argv[2] ?? "http://127.0.0.1:8080/api");
 const scenarios = await client.getScenarios();
-const live = process.argv[3] === "--regtest";
+const mining = process.argv[3] === "--regtest-mining";
+const live = mining || process.argv[3] === "--regtest";
 const graph = await client.getTopology();
 assert.equal(graph.components.length, live ? 3 : 5);
 assert.deepEqual(scenarios.map(s => s.id).sort(), live
-  ? ["zaino-zebra-cut", "zebra-slow-rpc"]
+  ? ["zaino-zebra-cut", "zebra-slow-rpc", ...(mining ? ["zebra-stall"] : [])]
   : ["zaino-zebra-cut", "zallet-network-mismatch", "zebra-slow-rpc", "zebra-stall"]);
 const events = [];
 const unsubscribe = client.subscribe((event) => events.push(event));

@@ -143,3 +143,54 @@ async def test_grpc_regtest_and_sync_lag():
     assert result["components"][1]["health"] == "degraded"
     assert result["findings"][0]["title"] == "Sync lag"
     assert result["links"][1]["id"] == "zallet->zebra"
+
+
+@pytest.mark.skipif(
+    os.getenv("STACKLAB_TEST_MINING") != "1",
+    reason="generates two disposable regtest blocks",
+)
+async def test_controlled_regtest_stall():
+    async with TestClient(
+        TestServer(create_app("regtest", allow_mining=True))
+    ) as client:
+
+        async def zebra():
+            diagnostics = await (await client.get("/api/diagnostics")).json()
+            return next(c for c in diagnostics["components"] if c["id"] == "zebra")
+
+        before = await zebra()
+        response = await client.post(
+            "/api/scenarios/zebra-stall/run", json={"durationSec": 3}
+        )
+        assert response.status == 200, await response.text()
+        run = await response.json()
+        for _ in range(24):
+            await asyncio.sleep(0.25)
+            report = await (
+                await client.get("/api/runs/" + run["runId"] + "/report")
+            ).json()
+            if report["status"] != "running":
+                break
+        assert report["status"] == "passed", report
+        assert any(f["title"] == "Zebra tip stalled" for f in report["findings"])
+        after = await zebra()
+        assert after["health"] == "healthy"
+        assert after["metrics"]["syncHeight"] == before["metrics"]["syncHeight"] + 2
+
+
+async def test_generation_requires_opt_in_and_regtest():
+    class Channel:
+        def unary_unary(self, *args, **kwargs):
+            return None
+
+    for enabled, network in [(False, "regtest"), (True, "mainnet"), (True, "testnet")]:
+        source = Regtest(None, Channel(), allow_mining=enabled)
+
+        async def rpc(url, method, network=network):
+            assert method == "getblockchaininfo"
+            return {"network": network, "syncHeight": 2}
+
+        source.rpc = rpc
+        with pytest.raises(ValueError):
+            await source.set_fault("zebra-stall")
+        assert source.stall_height is None and source.pending is None

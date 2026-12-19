@@ -131,12 +131,53 @@ class Regtest:
     toxics = "http://127.0.0.1:28474/proxies/stacklab-rpc/toxics"
     control = "http://127.0.0.1:28474/proxies/stacklab-zebra"
 
-    def __init__(self, session, channel):
+    def __init__(self, session, channel, *, allow_mining=False):
+        self.stall_height = None
+        if allow_mining:
+            self.scenarios = (*self.scenarios, STALL)
         self.session = session
         self.pending = None
         self.info = channel.unary_unary(INFO, response_deserializer=Info.FromString)
 
+    async def advance_regtest(self):
+        # Only called for an explicitly enabled, manually mined Z3 test chain.
+        url = self.endpoints["zebra"]
+        before = await self.rpc(url, "getblockchaininfo")
+        if STALL not in self.scenarios or before.get("network") != "regtest":
+            raise ValueError("Requires an opted-in regtest node")
+        async with self.session.post(
+            url,
+            allow_redirects=False,
+            json={"jsonrpc": "2.0", "method": "generate", "params": [1], "id": 1},
+        ) as response:
+            response.raise_for_status()
+            body = await response.json(content_type=None)
+            if (
+                not isinstance(body, dict)
+                or body.get("error")
+                or not isinstance(body.get("result"), list)
+            ):
+                raise ValueError("Regtest generation failed")
+        after = await self.rpc(url, "getblockchaininfo")
+        if (
+            after.get("network") != "regtest"
+            or after["syncHeight"] <= before["syncHeight"]
+        ):
+            raise ValueError("Regtest tip failed to advance")
+        return after["syncHeight"]
+
     async def set_fault(self, scenario):
+        if scenario == STALL:
+            self.stall_height = await self.advance_regtest()
+            self.pending = STALL
+            return
+        if self.pending == STALL and scenario is None:
+            # No persistent configuration was changed. Never retry generation
+            # after an ambiguous timeout as that could create extra blocks.
+            self.stall_height = None
+            self.pending = None
+            await self.advance_regtest()
+            return
         if scenario is not None:
             # Keep the intended change until teardown succeeds, including ambiguous timeouts.
             self.pending = scenario
@@ -329,6 +370,23 @@ def diagnose(source, calls):
                 }
             )
 
+    # An idle regtest chain is normal outside a controlled advancement check.
+    if (
+        source.mode == "regtest"
+        and source.stall_height is not None
+        and not direct["error"]
+        and direct["response"]["syncHeight"] == source.stall_height
+    ):
+        nodes["zebra"]["health"] = "degraded"
+        findings.append(
+            {
+                "severity": "warning",
+                "componentId": "zebra",
+                "title": "Zebra tip stalled",
+                "detail": f"RPC is reachable but the controlled regtest tip remains at {source.stall_height}.",
+                "isRootCause": True,
+            }
+        )
     links = []
     for call in (
         (via, wallet_via, index, wallet) if source.mode == "demo" else (via, wallet_via)

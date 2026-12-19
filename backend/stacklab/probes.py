@@ -366,7 +366,7 @@ def diagnose(source, calls):
                 {
                     "severity": "error",
                     "linkId": CUT,
-                    "title": "Zebra ↔ Zaino link down",
+                    "title": "Zaino ↔ Zebra link down",
                     "detail": "Zebra answers directly but the same call through the proxy failed.",
                     "isRootCause": True,
                 },

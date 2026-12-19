@@ -19,19 +19,22 @@ try {
   for (const { id, expectedRootCause } of scenarios) {
     events.length = 0;
     const { runId } = await client.runScenario(id, live ? 3 : 1);
-    const { findings } = await client.getDiagnostics();
-    assert.ok(findings.some(f => f.isRootCause && (f.linkId ?? f.componentId) === expectedRootCause));
+    assert.deepEqual((await client.getDiagnostics()).findings, []);
     for (let n = 0; n < 200; ++n) {
       if (events.some(e => e.type === "run.updated" && e.data.runId === runId && e.data.status === "passed")) break;
       await sleep(50);
     }
-    assert.equal((await client.getRun(runId)).status, "passed");
+    const run = await client.getRun(runId);
+    assert.equal(run.status, "passed");
+    assert.ok(run.timeToDetectMs > 0);
+    assert.ok(events.some(e => e.type === "findings.updated" &&
+      e.data.some(f => f.isRootCause && (f.linkId ?? f.componentId) === expectedRootCause)));
     assert.ok(events.some(e => e.type === "run.updated" && e.data.runId === runId && e.data.status === "passed"));
     assert.deepEqual(events.filter(e => e.type === "findings.updated").at(-1)?.data, []);
     assert.ok((await client.getRequests({ runId })).length);
     assert.equal(JSON.parse(await client.getReport(runId, "json")).runId, runId);
     assert.match(await client.getReport(runId, "md"), /Time to detect:/);
-    console.log(id, "passed");
+    console.log(id, "passed", run.timeToDetectMs, "ms");
   }
   const { runId } = await client.runScenario(scenarios[0].id);
   assert.equal((await client.stopRun(runId)).status, "stopped");

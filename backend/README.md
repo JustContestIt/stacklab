@@ -36,7 +36,10 @@ Runs last 1–300 seconds (default 30), plus probe and cleanup time. A second
 concurrent run or an unhealthy baseline returns HTTP 409. A pass requires an
 observation of the expected root cause during injection and healthy
 components after restoration. The report measures detection time from
-`fault_injected` to `root_cause_identified`. POST to `/api/runs/RUN_ID/stop`
+`fault_injected` to `root_cause_identified`. Starting a run returns before
+the first diagnostic sample. Expect that sample after one second plus probe
+latency (after half a second for one-second runs). Watch `findings.updated`
+for detection. Stopping before the first sample leaves detection time unset. POST to `/api/runs/RUN_ID/stop`
 for an early stop. JSON reports include baseline components, timeline,
 findings and up to ten failed samples. Storage is in memory for 50 runs and
 1,000 recent requests. Use one backend process per stack.

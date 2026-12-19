@@ -50,6 +50,7 @@ async def test_demo(client):
         "healthy",
     ]
     assert data["findings"][0]["linkId"] == CUT
+    assert data["findings"][0]["title"] == "Zaino ↔ Zebra link down"
     calls = await (
         await client.get(
             "/api/requests",
@@ -125,7 +126,12 @@ async def test_scenarios(client, scenario, root):
     )
     assert response.status == 200
     run = await response.json()
-    diagnostics = await (await client.get("/api/diagnostics")).json()
+    assert not (await (await client.get("/api/diagnostics")).json())["findings"]
+    for _ in range(20):
+        await asyncio.sleep(0.05)
+        diagnostics = await (await client.get("/api/diagnostics")).json()
+        if diagnostics["findings"]:
+            break
     causes = [f for f in diagnostics["findings"] if f["isRootCause"]]
     assert [f["componentId"] for f in causes] == [root]
     assert all(c.get("status") for c in diagnostics["components"])
@@ -145,7 +151,7 @@ async def test_scenarios(client, scenario, root):
     report = await (await client.get(path + "/report")).json()
     assert report["expectedRootCause"] == root
     assert report["status"] == "passed"
-    assert report["timeToDetectMs"] >= 0
+    assert report["timeToDetectMs"] >= 450
     assert (
         "Time to detect:" in await (await client.get(path + "/report?format=md")).text()
     )
@@ -155,3 +161,15 @@ async def test_scenarios(client, scenario, root):
 
 async def test_unknown_scenario(client):
     assert (await client.post("/api/scenarios/absent/run")).status == 404
+
+
+async def test_stop_before_next_probe(client):
+    run = await (await client.post(START)).json()
+    path = "/api/runs/" + run["runId"]
+    await client.post(path + "/stop")
+    report = await (await client.get(path + "/report")).json()
+    assert report["status"] == "stopped"
+    assert report["run"]["timeToDetectSec"] is None
+    assert "root_cause_identified" not in [
+        entry["event"] for entry in report["timeline"]
+    ]

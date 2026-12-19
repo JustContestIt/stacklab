@@ -25,6 +25,8 @@ class Monitor:
         self.active = None
         self.snapshot = {}
         self.deadline = 0
+        self.next_probe = 0
+        self.reschedule = asyncio.Event()
         self.restore_pending = False
 
     def publish(self, kind, data):
@@ -104,7 +106,12 @@ class Monitor:
             if not await self.set_fault(scenario):
                 await self.set_fault(None)
                 raise web.HTTPBadGateway(text="Cannot confirm proxy state")
-            self.deadline = asyncio.get_running_loop().time() + duration
+            injected = asyncio.get_running_loop().time()
+            self.deadline = injected + duration
+            # The baseline was just sampled. Observe the fault on a separate
+            # probe cycle, including one mid-run sample for one-second runs.
+            self.next_probe = injected + min(1, duration / 2)
+            self.reschedule.set()
             key = "run_" + uuid4().hex
             run = {
                 "runId": key,
@@ -127,7 +134,6 @@ class Monitor:
             )
             record(run, "fault_injected", f"{scenario} for {duration}s")
             self.publish("run.updated", public(run))
-            await self.check()
             return {"runId": key, "status": run["status"]}
 
     async def finish(self, stopped=False):
@@ -160,15 +166,29 @@ class Monitor:
         self.publish("run.updated", public(run))
 
     async def poll(self):
+        loop = asyncio.get_running_loop()
         while True:
             async with self.lock:
-                if self.active and asyncio.get_running_loop().time() >= self.deadline:
+                self.reschedule.clear()
+                if self.active and loop.time() >= self.deadline:
                     await self.finish()
-                else:
+                    self.next_probe = loop.time() + 1
+                elif loop.time() >= self.next_probe:
                     if self.restore_pending and not self.active:
                         await self.set_fault(None)
                     await self.check()
-            await asyncio.sleep(1)
+                    self.next_probe = loop.time() + 1
+                wake_at = (
+                    min(self.deadline, self.next_probe)
+                    if self.active
+                    else self.next_probe
+                )
+            try:
+                await asyncio.wait_for(
+                    self.reschedule.wait(), timeout=max(0, wake_at - loop.time())
+                )
+            except asyncio.TimeoutError:
+                pass
 
     async def close(self):
         if self.restore_pending and not await self.set_fault(None):

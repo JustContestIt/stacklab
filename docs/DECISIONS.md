@@ -66,3 +66,10 @@ the production build with three live nodes and two links, and five simulated
 nodes and four links. To reproduce, leave the page open through several
 polls and run the outage. Check that nodes stay visible and the root-cause
 label appears on the Zaino to Zebra link, then clears after recovery.
+
+**2026-12-19 · Codex (PR review) · Observe faults on the next probe cycle.**
+POST starts the run and publishes its initial timeline. The poller samples
+after one second (half a second for a one-second run). Stopping before
+observation leaves detection time unset. The backend uses the same
+Zaino ↔ Zebra label as the mock. Verified with 16 Python tests and both
+frontend client modes, including live regtest cut and latency recovery.

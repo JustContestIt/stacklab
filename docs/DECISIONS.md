@@ -86,3 +86,10 @@ The test verifies local advancement, observes a stationary tip with working
 RPC, then confirms advancement again. Two disposable blocks are generated.
 Ordinary idle regtest chains produce no stall alert. Wallet network mismatch
 remains simulated. Always build the picker from GET /scenarios.
+
+**2026-12-19 · Codex (CI) · Four demo scenarios with downloadable reports.**
+The StackLab demo reports workflow runs on PRs into main, pushes to main,
+or manual dispatch. It uses read-only contents access and uploads a
+`stacklab-demo-reports` artifact with JSON and Markdown pairs for seven days.
+Reviewers can verify the check on PR #1, including the artifact link, and
+report any runner or permissions issues. The job uses no wallet or Docker.

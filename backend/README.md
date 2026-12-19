@@ -150,3 +150,9 @@ To exercise every demo scenario from CI or a local shell, run
 demo backend on loopback port 18086, executes all four runs and saves JSON
 and Markdown for the same run IDs in `reports/`. Any failed scenario makes
 the script exit with a nonzero status. No Docker stack is required.
+
+On GitHub, open **Actions → StackLab demo reports** and select the run for
+your commit. Download **stacklab-demo-reports** from Artifacts. Each pair
+of files should have the same run ID. A failed scenario fails the job,
+and the upload step still attempts to preserve available reports for seven
+days. The workflow also runs the Python suite with live regtest tests skipped.

@@ -93,3 +93,16 @@ or manual dispatch. It uses read-only contents access and uploads a
 `stacklab-demo-reports` artifact with JSON and Markdown pairs for seven days.
 Reviewers can verify the check on PR #1, including the artifact link, and
 report any runner or permissions issues. The job uses no wallet or Docker.
+
+**2026-12-19 · Claude + Codex · Contract v0.3 identifies the data source.**
+Claude added the header badge and documented diagnostics.mode. Codex
+verified the combined production build in Chrome after multiple updates.
+
+| Source | Header | Nodes | Links | Scenarios |
+| --- | --- | ---: | ---: | ---: |
+| Browser mock | SIMULATED STACK | 5 | 4 | 4 |
+| Demo HTTP API | BACKEND · DEMO DATA | 5 | 4 | 4 |
+| Default live API | LIVE REGTEST | 3 | 2 | 2 |
+
+An older server without mode gets the neutral BACKEND label. Opt-in live
+mining adds the third regtest scenario.

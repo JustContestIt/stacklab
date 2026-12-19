@@ -15,7 +15,7 @@ leaves Zebra, Zallet and the merchant healthy while Zaino goes down and
 the light wallet becomes stale. Stop or expiry
 restores the graph.
 
-Use [contract v0.2](../docs/api-contract.md) at `http://127.0.0.1:8080/api`
+Use [contract v0.3](../docs/api-contract.md) at `http://127.0.0.1:8080/api`
 and `ws://127.0.0.1:8080/ws`. HTTP frontend origins on localhost and 127.0.0.1
 are allowed. Load diagnostics on connect and reconnect. WebSocket events are
 best effort and slow clients can miss old updates. Each probe cycle ends with a full

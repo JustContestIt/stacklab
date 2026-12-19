@@ -1,0 +1,37 @@
+# Decisions log
+
+Short record of what we decided and why. Newest at the bottom. Both sides (and both AIs) append here; discuss bigger changes in a GitHub issue or PR.
+
+Format: `YYYY-MM-DD · who · decision`, then one or two lines of why.
+
+---
+
+**2026-12-19 · Nikita + teammate · Track: Developer tools & infrastructure (buildz.cash).**
+Project: StackLab, a visual integration testing and debugging workspace for Zebra / Zaino / Zallet stacks.
+
+**2026-12-19 · Nikita + teammate · Split: frontend = Nikita's side (Claude), backend = teammate's side (Codex).**
+The two halves meet only at `docs/api-contract.md`, so both can work in parallel.
+
+**2026-12-19 · Claude (frontend) · React + TypeScript + Vite, graph with React Flow (`@xyflow/react`).**
+React Flow gives us pan/zoom, custom nodes and animated edges for free; Vite keeps the build static.
+
+**2026-12-19 · Claude (frontend) · Frontend ships an in-browser simulated stack (`frontend/src/api/mock.ts`) behind the same interface as the real API.**
+The demo for the jury must work from a link without Docker, and the frontend should not block on the backend. `VITE_API_URL` or `?api=` switches to the real backend.
+
+**2026-12-19 · Claude (frontend) · Demo topology: Zebra ← Zaino ← Light wallet (gRPC) and Zebra ← Zallet ← Merchant backend.**
+Two independent branches make root cause visible: when one branch breaks, the other stays green.
+
+**2026-12-19 · Claude (frontend) · Four built-in scenarios:** `zaino-zebra-cut`, `zebra-stall`, `zebra-slow-rpc`, `zallet-network-mismatch`.
+They cover the three failure classes in the pitch: network outage, sync issue, configuration mismatch (plus latency). Backend should implement the same ids with toxiproxy / config changes.
+
+**2026-12-19 · Claude (frontend) · Root-cause rule (see `frontend/src/api/diagnose.ts`).**
+Component depends on its outgoing links; link depends on its target. An unhealthy item is the root cause if nothing it depends on is unhealthy. A "mismatch" error on a link blames the client's config. If all (2+) incoming links of a component are unhealthy, blame the component. Backend can port this as-is or return its own findings.
+
+**2026-12-19 · Claude (frontend) · A run passes when StackLab names the expected root cause while the fault is active and the stack recovers after the fault is removed.**
+That turns each scenario into a CI-style test, not just a fault injector.
+
+**2026-12-19 · Claude (frontend) · Contract v0.2 additions** (see `docs/api-contract.md` changelog): `Component.status`, `Scenario.expectedRootCause`, `CapturedRequest.runId`, WebSocket event `findings.updated`.
+Needed by the UI; all are additive and optional for the backend.
+
+**2026-12-19 · Claude (frontend) · Reports redact unified / sapling / transparent addresses, viewing keys and txids before export.**
+"Privacy-aware" in the pitch; reports are meant to be pasted into issues and CI logs.

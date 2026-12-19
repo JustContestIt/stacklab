@@ -1,4 +1,4 @@
-# StackLab API contract (draft v0.1)
+# StackLab API contract (draft v0.2)
 
 Status: **draft**, open for changes from both sides. Change it by PR.
 
@@ -21,6 +21,7 @@ interface Component {
   network?: string;        // "regtest" | "testnet" | "mainnet"
   endpoint: string;        // e.g. "http://zebra:18232"
   health: Health;
+  status?: string;         // v0.2: short human text, e.g. "cannot reach Zebra; indexing stopped at 1240"
   metrics: {
     latencyMs?: number;
     syncHeight?: number;
@@ -70,12 +71,25 @@ Current checks and findings.
   "findings": [Finding]
 }
 ```
+Timeline `event` values the UI knows: `started`, `fault_injected`, `root_cause_identified`, `fault_removed`, `recovered`, `not_recovered`, `finished`. Time-to-detect in reports = `root_cause_identified` − `fault_injected`.
 
 ### `GET /scenarios`
 ```json
 [{ "id": "zaino-zebra-cut", "name": "Zaino loses link to Zebra",
-   "description": "toxiproxy cuts zaino->zebra", "targets": ["zaino->zebra"] }]
+   "description": "toxiproxy cuts zaino->zebra", "targets": ["zaino->zebra"],
+   "expectedRootCause": "zaino->zebra" }]
 ```
+`expectedRootCause` (v0.2, optional): link or component id that diagnosis should blame. A run **passes** when that root cause is found while the fault is active and the stack recovers afterwards.
+
+Scenario ids the frontend demo uses (backend should implement the same):
+
+| id | fault | expected root cause |
+|---|---|---|
+| `zaino-zebra-cut` | toxiproxy disables zaino→zebra | `zaino->zebra` |
+| `zebra-stall` | Zebra stops advancing its tip | `zebra` |
+| `zebra-slow-rpc` | ~2.3 s latency on Zebra RPC | `zebra` |
+| `zallet-network-mismatch` | Zallet config set to testnet on a regtest stack | `zallet` |
+
 
 ### `POST /scenarios/{id}/run`
 Body (optional): `{ "durationSec": 30 }`
@@ -109,7 +123,8 @@ Captured calls for the inspector.
   "response": { },
   "status": "ok" | "error" | "timeout",
   "durationMs": 12,
-  "error": null
+  "error": null,
+  "runId": "run_123"       // v0.2, optional: set while a scenario run is active
 }]
 ```
 
@@ -129,6 +144,7 @@ Server → client messages, each `{ "type": ..., "data": ... }`:
 | `request.captured` | request object as in `GET /requests` |
 | `run.updated` | run object as in `GET /runs/{runId}` |
 | `finding.added` | `Finding` |
+| `findings.updated` | `Finding[]`: full current list, replaces the previous one (v0.2) |
 
 ---
 
@@ -137,3 +153,10 @@ Server → client messages, each `{ "type": ..., "data": ... }`:
 - Regtest or testnet for the demo stack?
 - How do we capture gRPC between Zallet and Zaino: proxy with logging, or instrumented client?
 - Report format for CI: JSON only, or also JUnit XML?
+
+---
+
+## Changelog
+
+- **v0.2** (2026-12-19, frontend): added `Component.status`, `Scenario.expectedRootCause`, `CapturedRequest.runId`, WS `findings.updated`; fixed scenario ids. All additive.
+- **v0.1** (2026-12-19): first draft.

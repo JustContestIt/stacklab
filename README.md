@@ -48,6 +48,7 @@ The contract between the two halves lives in [`docs/api-contract.md`](docs/api-c
 2. Run scenario **"Zaino loses link to Zebra"** (toxiproxy cuts the connection).
 3. Zaino turns red, Zallet turns yellow; StackLab points to the root cause: *Zebra ↔ Zaino link down*.
 4. Request inspector shows the failing gRPC/RPC calls.
+   Zallet and the merchant backend stay green: the other branch is not affected.
 5. Export a diagnostic report (JSON / Markdown) that reproduces the run.
 
 ## Repository layout
@@ -60,4 +61,17 @@ docs/       API contract and design notes
 
 ## Getting started
 
-_TBD as each half lands; see `frontend/README.md` and `backend/README.md`._
+**Demo (no Docker):**
+
+```bash
+cd frontend && npm install && npm run dev   # open http://localhost:5173 and press ▶ Run demo
+```
+
+The frontend runs a simulated Zebra / Zaino / Zallet regtest stack in the browser until the backend is connected. Details: [`frontend/README.md`](frontend/README.md).
+
+**Real stack:** see [`backend/README.md`](backend/README.md) (in progress), then start the frontend with `VITE_API_URL=http://localhost:8080/api`.
+
+## Docs
+
+- [`docs/api-contract.md`](docs/api-contract.md): REST + WebSocket contract between frontend and backend
+- [`docs/DECISIONS.md`](docs/DECISIONS.md): decisions log, append when you decide something

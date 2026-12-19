@@ -51,8 +51,11 @@ export interface Topology {
   links: Link[];
 }
 
+export type BackendMode = "demo" | "live-regtest";
+
 export interface Diagnostics extends Topology {
   checkedAt: string;
+  mode?: BackendMode; // v0.3: which stack the backend is probing
   findings: Finding[];
 }
 

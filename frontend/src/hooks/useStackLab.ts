@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createApi } from "../api";
-import type { CapturedRequest, Component, Finding, Link, Run, Scenario, StackLabApi } from "../api";
+import type { BackendMode, CapturedRequest, Component, Finding, Link, Run, Scenario, StackLabApi } from "../api";
 
 const MAX_REQUESTS = 400;
 
 export interface StackState {
   api: StackLabApi;
   connected: boolean;
+  backendMode: BackendMode | null;
   error: string | null;
   components: Component[];
   links: Link[];
@@ -32,6 +33,7 @@ export function downloadText(name: string, text: string, type: string) {
 export function useStackLab(): StackState {
   const api = useMemo(() => createApi(), []);
   const [connected, setConnected] = useState(false);
+  const [backendMode, setBackendMode] = useState<BackendMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [components, setComponents] = useState<Component[]>([]);
   const [links, setLinks] = useState<Link[]>([]);
@@ -50,6 +52,7 @@ export function useStackLab(): StackState {
         setComponents(d.components);
         setLinks(d.links);
         setFindings(d.findings);
+        setBackendMode(d.mode ?? null);
         setScenarios(s);
         setRequests(r);
         setConnected(true);
@@ -139,5 +142,5 @@ export function useStackLab(): StackState {
   );
   const closeReport = useCallback(() => setReport(null), []);
 
-  return { api, connected, error, components, links, findings, scenarios, requests, runs, runScenario, stopRun, report, openReport, closeReport };
+  return { api, connected, backendMode, error, components, links, findings, scenarios, requests, runs, runScenario, stopRun, report, openReport, closeReport };
 }

@@ -1,4 +1,4 @@
-# StackLab API contract (draft v0.2)
+# StackLab API contract (draft v0.3)
 
 Status: **draft**, open for changes from both sides. Change it by PR.
 
@@ -66,6 +66,7 @@ Current checks and findings.
 ```json
 {
   "checkedAt": "2026-12-19T16:00:00Z",
+  "mode": "demo" | "live-regtest",   // v0.3, optional
   "components": [Component],
   "links": [Link],
   "findings": [Finding]
@@ -158,5 +159,6 @@ Server → client messages, each `{ "type": ..., "data": ... }`:
 
 ## Changelog
 
+- **v0.3** (2026-12-19): `GET /diagnostics` adds optional `mode` (`demo` | `live-regtest`); UI badge shows it.
 - **v0.2** (2026-12-19, frontend): added `Component.status`, `Scenario.expectedRootCause`, `CapturedRequest.runId`, WS `findings.updated`; fixed scenario ids. All additive.
 - **v0.1** (2026-12-19): first draft.

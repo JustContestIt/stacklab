@@ -16,6 +16,14 @@ export default function App() {
   const tip = Math.max(0, ...s.components.map((c) => c.metrics.tipHeight ?? 0));
   const network = s.components.find((c) => c.kind === "zebra")?.network ?? "—";
   const running = s.runs.find((r) => r.status === "running");
+  const badge =
+    s.api.mode === "mock"
+      ? { cls: "mock", label: "SIMULATED STACK", title: "Simulated stack running in your browser" }
+      : s.backendMode === "live-regtest"
+        ? { cls: "live", label: "LIVE REGTEST", title: "Backend probing a Docker regtest stack" }
+        : s.backendMode === "demo"
+          ? { cls: "mock", label: "BACKEND · DEMO DATA", title: "StackLab backend serving simulated data" }
+          : { cls: "live", label: "BACKEND", title: "Connected to StackLab backend" };
 
   return (
     <div className="app">
@@ -33,8 +41,8 @@ export default function App() {
         <div className="top-right">
           <span className="tag">network: {network}</span>
           <span className="tag mono">tip {tip || "—"}</span>
-          <span className={`tag mode-${s.api.mode}`} title={s.api.mode === "mock" ? "Simulated stack running in your browser" : "Connected to StackLab backend"}>
-            {s.api.mode === "mock" ? "SIMULATED STACK" : "LIVE"}
+          <span className={`tag mode-${badge.cls}`} title={badge.title}>
+            {badge.label}
           </span>
           <button
             className="btn primary"

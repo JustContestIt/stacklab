@@ -363,7 +363,6 @@ export class MockApi implements StackLabApi {
   private step() {
     this.tick++;
     if (this.tick % BLOCK_EVERY_TICKS === 0) this.networkTip++;
-    this.advanceRun();
     this.evaluate();
     for (const c of this.components) this.emit({ type: "component.updated", data: c });
     for (const l of this.links) this.emit({ type: "link.updated", data: l });
@@ -371,6 +370,8 @@ export class MockApi implements StackLabApi {
     // 1-2 requests per link per tick, cheap and readable
     for (const l of BASE_LINKS) if (Math.random() < 0.75) this.capture(l.id);
     this.checkDetection();
+    // run state changes take effect on the next probe cycle, like a real prober
+    this.advanceRun();
   }
 
   private addEvent(a: ActiveRun, event: string, detail: string) {

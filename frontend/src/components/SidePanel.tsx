@@ -104,10 +104,10 @@ export function Scenarios(props: {
           {latest.status !== "running" && (
             <div className="run-actions">
               <button className="btn primary" onClick={() => onReport(latest.runId, "md")}>
-                Export report (.md)
+                View report
               </button>
               <button className="btn" onClick={() => onReport(latest.runId, "json")}>
-                .json
+                JSON
               </button>
             </div>
           )}

@@ -16,7 +16,17 @@ export interface StackState {
   runs: Run[]; // newest first
   runScenario: (id: string) => Promise<void>;
   stopRun: (runId: string) => Promise<void>;
-  downloadReport: (runId: string, format: "md" | "json") => Promise<void>;
+  report: { runId: string; format: "md" | "json"; text: string } | null;
+  openReport: (runId: string, format: "md" | "json") => Promise<void>;
+  closeReport: () => void;
+}
+
+export function downloadText(name: string, text: string, type: string) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 export function useStackLab(): StackState {
@@ -29,6 +39,7 @@ export function useStackLab(): StackState {
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [requests, setRequests] = useState<CapturedRequest[]>([]);
   const [runs, setRuns] = useState<Run[]>([]);
+  const [report, setReport] = useState<StackState["report"]>(null);
   const pending = useRef<CapturedRequest[]>([]);
 
   useEffect(() => {
@@ -116,22 +127,17 @@ export function useStackLab(): StackState {
     [api],
   );
 
-  const downloadReport = useCallback(
+  const openReport = useCallback(
     async (runId: string, format: "md" | "json") => {
       try {
-        const text = await api.getReport(runId, format);
-        const blob = new Blob([text], { type: format === "json" ? "application/json" : "text/markdown" });
-        const a = document.createElement("a");
-        a.href = URL.createObjectURL(blob);
-        a.download = `stacklab-${runId}.${format}`;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        setReport({ runId, format, text: await api.getReport(runId, format) });
       } catch (e) {
         setError(String(e));
       }
     },
     [api],
   );
+  const closeReport = useCallback(() => setReport(null), []);
 
-  return { api, connected, error, components, links, findings, scenarios, requests, runs, runScenario, stopRun, downloadReport };
+  return { api, connected, error, components, links, findings, scenarios, requests, runs, runScenario, stopRun, report, openReport, closeReport };
 }

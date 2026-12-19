@@ -3,6 +3,7 @@ import { useStackLab } from "./hooks/useStackLab";
 import { StackGraph, type Selection } from "./components/StackGraph";
 import { Details, Findings, Scenarios } from "./components/SidePanel";
 import { Inspector } from "./components/Inspector";
+import { ReportModal } from "./components/ReportModal";
 
 const DEMO_SCENARIO = "zaino-zebra-cut";
 
@@ -63,13 +64,14 @@ export default function App() {
         </div>
         <aside className="side">
           <Findings findings={s.findings} onSelect={setSelection} />
-          <Scenarios scenarios={s.scenarios} runs={s.runs} onRun={s.runScenario} onStop={s.stopRun} onReport={s.downloadReport} />
+          <Scenarios scenarios={s.scenarios} runs={s.runs} onRun={s.runScenario} onStop={s.stopRun} onReport={s.openReport} />
           <Details selection={selection} components={s.components} links={s.links} />
         </aside>
         <section className="bottom">
           <Inspector requests={s.requests} selection={selection} onClearSelection={() => setSelection(null)} />
         </section>
       </main>
+      {s.report && <ReportModal report={s.report} onFormat={(f) => s.openReport(s.report!.runId, f)} onClose={s.closeReport} />}
     </div>
   );
 }

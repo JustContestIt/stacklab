@@ -179,3 +179,14 @@ tr.st-error td.method, tr.st-timeout td.method { color: #ff8fa3; }
   .bottom { grid-row: 3; }
   .brand-sub { display: none; }
 }
+
+/* report modal */
+.modal-bg { position: fixed; inset: 0; background: rgba(5, 7, 10, 0.7); display: grid; place-items: center; z-index: 50; padding: 24px; }
+.modal { width: min(920px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.modal-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.modal-head .grow { flex: 1; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 7px; overflow: hidden; }
+.seg button { background: none; border: 0; padding: 4px 10px; cursor: pointer; font-size: 12.5px; color: var(--muted); }
+.seg button.on { background: var(--panel-2); color: var(--text); }
+.report-text { margin: 0; padding: 14px 16px; overflow: auto; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; flex: 1; }
+.modal-foot { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; }

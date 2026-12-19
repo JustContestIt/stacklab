@@ -120,28 +120,58 @@ class Demo:
 
 class Regtest:
     mode = "regtest"
-    scenarios = (OUTAGE,)
+    scenarios = (OUTAGE, SLOW)
     endpoints: ClassVar = {
         "zebra": "http://127.0.0.1:29232",
         "zaino": "127.0.0.1:28137",
         "zallet": "http://127.0.0.1:50232",
     }
     via_proxy = "http://127.0.0.1:29233"
+    wallet_proxy = "http://127.0.0.1:29234"
+    toxics = "http://127.0.0.1:28474/proxies/stacklab-rpc/toxics"
     control = "http://127.0.0.1:28474/proxies/stacklab-zebra"
 
     def __init__(self, session, channel):
         self.session = session
+        self.pending = None
         self.info = channel.unary_unary(INFO, response_deserializer=Info.FromString)
 
     async def set_fault(self, scenario):
-        enabled = scenario is None
-        async with self.session.post(
-            self.control, json={"enabled": enabled}, allow_redirects=False
-        ) as response:
-            response.raise_for_status()
-            state = await response.json()
-            if not isinstance(state, dict) or state.get("enabled") is not enabled:
-                raise ValueError("proxy state not confirmed")
+        if scenario is not None:
+            # Keep the intended change until teardown succeeds, including ambiguous timeouts.
+            self.pending = scenario
+        if self.pending == SLOW:
+            name = "stacklab-latency"
+            if scenario is None:
+                async with self.session.delete(
+                    f"{self.toxics}/{name}", allow_redirects=False
+                ) as response:
+                    if response.status not in (204, 404):
+                        raise ValueError("Could not remove latency")
+            else:
+                toxic = {
+                    "name": name,
+                    "type": "latency",
+                    "stream": "downstream",
+                    "attributes": {"latency": 2300, "jitter": 0},
+                }
+                async with self.session.post(
+                    self.toxics, json=toxic, allow_redirects=False
+                ) as response:
+                    response.raise_for_status()
+                    state = await response.json()
+                    if not isinstance(state, dict) or state.get("name") != name:
+                        raise ValueError("Latency not confirmed")
+        elif self.pending == OUTAGE:
+            enabled = scenario is None
+            async with self.session.post(
+                self.control, json={"enabled": enabled}, allow_redirects=False
+            ) as response:
+                response.raise_for_status()
+                state = await response.json()
+                if not isinstance(state, dict) or state.get("enabled") is not enabled:
+                    raise ValueError("proxy state not confirmed")
+        self.pending = scenario
 
     async def rpc(self, url, method):
         headers = {}
@@ -153,6 +183,7 @@ class Regtest:
             url,
             headers=headers,
             allow_redirects=False,
+            timeout=aiohttp.ClientTimeout(total=4),
             json={"jsonrpc": "2.0", "method": method, "id": 1, "params": []},
         ) as response:
             response.raise_for_status()
@@ -231,11 +262,12 @@ class Regtest:
                 "getwalletinfo",
                 self.rpc(self.endpoints["zallet"], "getwalletinfo"),
             ),
+            self.measure(WALLET, method, self.rpc(self.wallet_proxy, method)),
         )
 
 
 def diagnose(source, calls):
-    direct, via, index, wallet = calls[:4]
+    direct, via, index, wallet, wallet_via = calls
     findings = []
     nodes = {}
     for key, call in zip(("zebra", "zaino", "zallet"), (direct, index, wallet)):
@@ -298,7 +330,9 @@ def diagnose(source, calls):
             )
 
     links = []
-    for call in (via, calls[4], index, wallet) if source.mode == "demo" else (via,):
+    for call in (
+        (via, wallet_via, index, wallet) if source.mode == "demo" else (via, wallet_via)
+    ):
         client, server = call["linkId"].split("->")
         link = {
             "id": call["linkId"],
@@ -312,17 +346,18 @@ def diagnose(source, calls):
             link.update(health="down", error=call["error"])
         links.append(link)
 
-    if source.mode == "regtest":
-        # Z3 runs the wallet's own indexer. This link is configured but unobserved.
-        links.append(
-            {
-                "id": "zallet->zebra",
-                "from": "zallet",
-                "to": "zebra",
-                "protocol": "json-rpc",
-                "health": "unknown",
-            }
-        )
+    if wallet_via["error"] and source.mode == "regtest":
+        nodes["zallet"].update(health="down")
+        if not direct["error"]:
+            findings.append(
+                {
+                    "severity": "error",
+                    "linkId": WALLET,
+                    "title": "Zallet ↔ Zebra link down",
+                    "detail": "The shared Zebra proxy failed while direct RPC succeeded.",
+                    "isRootCause": True,
+                }
+            )
     if via["error"]:
         nodes["zaino"]["health"] = "down"
         if not direct["error"]:
@@ -336,24 +371,26 @@ def diagnose(source, calls):
                     "isRootCause": True,
                 },
             )
+    if all(
+        link["health"] == "healthy" and link["latencyMs"] > 2000 for link in links[:2]
+    ):
+        nodes["zebra"]["health"] = "degraded"
+        findings.append(
+            {
+                "severity": "warning",
+                "componentId": "zebra",
+                "title": "Slow Zebra RPC",
+                "detail": "Both independent clients waited more than two seconds for Zebra.",
+                "isRootCause": True,
+            }
+        )
+        for link in links[:2]:
+            link["health"] = "degraded"
+    if nodes["zebra"]["health"] != "healthy":
+        for key in ("zaino", "zallet"):
+            if nodes[key]["health"] == "healthy":
+                nodes[key]["health"] = "degraded"
     if source.mode == "demo":
-        if all(link["latencyMs"] > 2000 for link in links[:2]):
-            nodes["zebra"]["health"] = "degraded"
-            findings.append(
-                {
-                    "severity": "warning",
-                    "componentId": "zebra",
-                    "title": "Slow Zebra RPC",
-                    "detail": "Both independent clients waited more than two seconds for Zebra.",
-                    "isRootCause": True,
-                }
-            )
-            for link in links[:2]:
-                link["health"] = "degraded"
-        if nodes["zebra"]["health"] != "healthy":
-            for key in ("zaino", "zallet"):
-                if nodes[key]["health"] == "healthy":
-                    nodes[key]["health"] = "degraded"
         for name, call, dependency, link in (
             ("Light wallet", index, "zaino", links[2]),
             ("Merchant", wallet, "zallet", links[3]),

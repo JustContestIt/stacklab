@@ -47,3 +47,9 @@ The pinned Z3 stack routes Zallet directly to Zebra. The indexer and wallet
 are separate branches. The inspector shows diagnostic probes, not arbitrary
 wallet traffic. Frontend clients should use GET /scenarios and display the
 returned list. Replace findings on every findings.updated event, including [].
+
+**2026-12-19 · Codex (backend) · Live latency and link isolation.**
+Both regtest indexers now reach Zebra via a shared Toxiproxy latency control.
+Zaino has an additional switch for its independent outage. Live mode exposes
+`zaino-zebra-cut` and `zebra-slow-rpc`. The wallet still works independently
+of the external Zaino service. The demo also offers stall and network mismatch.

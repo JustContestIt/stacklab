@@ -80,12 +80,15 @@ async def test_regtest_privacy_and_network(monkeypatch):
 @pytest.mark.skipif(
     os.getenv("STACKLAB_TEST_REGTEST") != "1", reason="requires isolated Z3 + Toxiproxy"
 )
-async def test_live_cut():
+@pytest.mark.parametrize(
+    ("scenario", "cause"), [("zaino-zebra-cut", CUT), ("zebra-slow-rpc", "zebra")]
+)
+async def test_live_fault(scenario, cause):
     async with TestClient(TestServer(create_app("regtest"))) as client:
         diagnostics = await (await client.get("/api/diagnostics")).json()
         assert not diagnostics["findings"], diagnostics
         response = await client.post(
-            "/api/scenarios/zaino-zebra-cut/run", json={"durationSec": 3}
+            f"/api/scenarios/{scenario}/run", json={"durationSec": 3}
         )
         assert response.status == 200, await response.text()
         run = await response.json()
@@ -96,8 +99,20 @@ async def test_live_cut():
             if data["status"] != "running":
                 break
         assert data["status"] == "passed", data
-        assert any(f.get("linkId") == CUT for f in data["findings"])
-        assert any(c["linkId"] == CUT for c in data["failures"])
+        assert any(
+            f.get("linkId", f.get("componentId")) == cause and f["isRootCause"]
+            for f in data["findings"]
+        )
+        if cause == CUT:
+            assert any(c["linkId"] == CUT for c in data["failures"])
+        else:
+            assert data["timeToDetectMs"] >= 2000
+            calls = await (
+                await client.get("/api/requests", params={"runId": run["runId"]})
+            ).json()
+            assert {CUT, "zallet->zebra"} <= {
+                call["linkId"] for call in calls if call["durationMs"] >= 2000
+            }
 
 
 async def test_grpc_regtest_and_sync_lag():

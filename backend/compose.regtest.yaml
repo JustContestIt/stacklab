@@ -5,6 +5,9 @@ services:
       - "127.0.0.1:29232:18232"
       - "127.0.0.1:28080:8080"
   zallet:
+    depends_on:
+      toxiproxy:
+        condition: service_started
     ports: !override
       - "127.0.0.1:50232:28232"
   zaino:
@@ -21,10 +24,14 @@ services:
     ports:
       - "127.0.0.1:28474:8474"
       - "127.0.0.1:29233:18232"
+      - "127.0.0.1:29234:18233"
     configs:
       - source: proxy
         target: /proxies.json
 configs:
   proxy:
     content: |
-      [{"name":"stacklab-zebra","listen":"0.0.0.0:18232","upstream":"zebra:18232","enabled":true}]
+      [
+        {"name":"stacklab-rpc","listen":"0.0.0.0:18233","upstream":"zebra:18232","enabled":true},
+        {"name":"stacklab-zebra","listen":"0.0.0.0:18232","upstream":"127.0.0.1:18233","enabled":true}
+      ]

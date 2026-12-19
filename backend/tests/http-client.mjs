@@ -5,8 +5,12 @@ import { HttpApi } from "../../frontend/src/api/http.ts";
 
 const client = new HttpApi(process.argv[2] ?? "http://127.0.0.1:8080/api");
 const scenarios = await client.getScenarios();
-assert.equal(scenarios.length, 4, "Run against the backend in demo mode");
-assert.equal((await client.getTopology()).components.length, 5);
+const live = process.argv[3] === "--regtest";
+const graph = await client.getTopology();
+assert.equal(graph.components.length, live ? 3 : 5);
+assert.deepEqual(scenarios.map(s => s.id).sort(), live
+  ? ["zaino-zebra-cut", "zebra-slow-rpc"]
+  : ["zaino-zebra-cut", "zallet-network-mismatch", "zebra-slow-rpc", "zebra-stall"]);
 const events = [];
 const unsubscribe = client.subscribe((event) => events.push(event));
 try {
@@ -14,10 +18,10 @@ try {
   assert.ok(events.length, "no WebSocket events received");
   for (const { id, expectedRootCause } of scenarios) {
     events.length = 0;
-    const { runId } = await client.runScenario(id, 1);
+    const { runId } = await client.runScenario(id, live ? 3 : 1);
     const { findings } = await client.getDiagnostics();
     assert.ok(findings.some(f => f.isRootCause && (f.linkId ?? f.componentId) === expectedRootCause));
-    for (let n = 0; n < 80; ++n) {
+    for (let n = 0; n < 200; ++n) {
       if (events.some(e => e.type === "run.updated" && e.data.runId === runId && e.data.status === "passed")) break;
       await sleep(50);
     }

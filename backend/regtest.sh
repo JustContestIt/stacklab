@@ -29,6 +29,17 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.regtest.yml:compose.regtes
 compose=(docker compose --env-file .env.regtest --profile indexer)
 case "$1" in
   init|retry-init) ./scripts/regtest-init.sh ;;
-  up) "${compose[@]}" up -d zaino zallet ;;
+  up)
+    # Use a common latency proxy for both clients, and a separate switch on the Zaino path.
+    wallet=config/regtest/zallet.toml
+    if grep -qx 'validator_address = "zebra:18232"' "$wallet"; then
+      sed -i.bak 's/^validator_address = "zebra:18232"$/validator_address = "toxiproxy:18233"/' "$wallet"
+    fi
+    grep -qx 'validator_address = "toxiproxy:18233"' "$wallet" || {
+      echo "Unexpected regtest wallet configuration. Check validator_address." >&2
+      exit 1
+    }
+    "${compose[@]}" up -d zaino zallet
+    ;;
   ps|down) "${compose[@]}" "$1" ;;
 esac

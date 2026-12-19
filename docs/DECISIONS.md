@@ -58,3 +58,11 @@ of the external Zaino service. The demo also offers stall and network mismatch.
 The frontend's `stacklab run <scenario>` command is now available in the
 backend environment. Both JSON and Markdown exports include a command for
 the original duration. The local API must be running in the matching mode.
+
+**2026-12-19 · Codex (integration) · Retain measured graph dimensions across probe updates.**
+Chrome showed hidden nodes and no edges after replacing controlled node data.
+The isolated StackGraph fix retains measurements by component ID. Verified
+the production build with three live nodes and two links, and five simulated
+nodes and four links. To reproduce, leave the page open through several
+polls and run the outage. Check that nodes stay visible and the root-cause
+label appears on the Zaino to Zebra link, then clears after recovery.

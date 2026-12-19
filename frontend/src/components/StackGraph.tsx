@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import {
   Background,
   BaseEdge,
@@ -116,10 +116,14 @@ export function StackGraph(props: {
   const rootComp = new Set(findings.filter((f) => f.isRootCause && f.componentId).map((f) => f.componentId));
   const rootLink = new Set(findings.filter((f) => f.isRootCause && f.linkId && !f.componentId).map((f) => f.linkId));
 
+  // React Flow measures controlled nodes once. Preserve these dimensions
+  // when a probe update replaces the node data.
+  const [measured, setMeasured] = useState<Record<string, CompNode["measured"]>>({});
   const nodes: CompNode[] = components.map((c) => ({
     id: c.id,
     type: "component",
     position: pos[c.id],
+    measured: measured[c.id],
     data: { c, root: rootComp.has(c.id), selected: selection?.type === "component" && selection.id === c.id },
     draggable: false,
   }));
@@ -135,6 +139,20 @@ export function StackGraph(props: {
   return (
     <ReactFlow
       nodes={nodes}
+      onNodesChange={(changes) => {
+        setMeasured((previous) => {
+          let next = previous;
+          for (const change of changes) {
+            if (change.type !== "dimensions" || !change.dimensions) continue;
+            const current = previous[change.id];
+            const { width, height } = change.dimensions;
+            if (current?.width === width && current?.height === height) continue;
+            if (next === previous) next = { ...previous };
+            next[change.id] = { width, height };
+          }
+          return next;
+        });
+      }}
       edges={edges}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}

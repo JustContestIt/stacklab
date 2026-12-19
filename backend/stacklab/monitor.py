@@ -116,6 +116,8 @@ class Monitor:
                 "findings": [],
                 "failures": [],
                 "environment": self.snapshot["components"],
+                "links": self.snapshot["links"],
+                "durationSec": duration,
             }
             if len(self.runs) >= 50:
                 del self.runs[next(iter(self.runs))]
@@ -179,8 +181,33 @@ def public(run):
     return {
         k: v.copy() if isinstance(v, list) else v
         for k, v in run.items()
-        if k not in ("failures", "environment")
+        if k not in ("failures", "environment", "links")
     }
+
+
+def build_report(run, mode):
+    # Preserve the original run fields for consumers of the v0.1 backend.
+    result = dict(run, mode=mode)
+    result.update(
+        stacklabReport="v0.1",
+        generatedAt=now(),
+        run={
+            "id": run["runId"],
+            "scenario": SCENARIOS[run["scenarioId"]],
+            "status": run["status"],
+            "startedAt": run["startedAt"],
+            "finishedAt": run.get("finishedAt"),
+            "timeToDetectSec": run["timeToDetectMs"] / 1000
+            if "timeToDetectMs" in run
+            else None,
+        },
+        failingRequests=run["failures"],
+        reproduce={
+            "command": f"stacklab run {run['scenarioId']} --duration {run['durationSec']}",
+            "note": f"Run against the same component versions with the API in {mode} mode.",
+        },
+    )
+    return result
 
 
 def markdown(report):
@@ -210,4 +237,15 @@ def markdown(report):
         lines.append(
             f"- {call['at']} {call['linkId']} {call['method']} ({call['status']}, {call['durationMs']} ms)"
         )
+    lines.extend(
+        [
+            "",
+            "## Reproduce",
+            report["reproduce"]["note"],
+            "",
+            "```sh",
+            report["reproduce"]["command"],
+            "```",
+        ]
+    )
     return "\n".join(lines) + "\n"

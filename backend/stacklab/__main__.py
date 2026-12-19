@@ -7,7 +7,7 @@ import aiohttp
 import grpc
 from aiohttp import web
 
-from .monitor import Monitor, markdown, public
+from .monitor import Monitor, build_report, markdown, public
 from .probes import Demo, Regtest
 from .scenarios import SCENARIOS
 
@@ -118,7 +118,7 @@ async def requests(request):
 
 async def report(request):
     fmt = request.query.get("format", "json")
-    data = dict(current(request), mode=request.app[MONITOR].source.mode)
+    data = build_report(current(request), mode=request.app[MONITOR].source.mode)
     if fmt == "md":
         return web.Response(text=markdown(data), content_type="text/markdown")
     if fmt != "json":

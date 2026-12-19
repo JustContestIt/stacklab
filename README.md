@@ -46,7 +46,7 @@ The contract between the two halves lives in [`docs/api-contract.md`](docs/api-c
 
 1. Stack is up — graph is all green, diagnostics show sync height and latency.
 2. Run scenario **"Zaino loses link to Zebra"** (toxiproxy cuts the connection).
-3. Zaino turns red, Zallet turns yellow; StackLab points to the root cause: *Zebra ↔ Zaino link down*.
+3. Zaino turns red, the simulated light wallet turns yellow; StackLab points to the root cause: *Zebra ↔ Zaino link down*.
 4. Request inspector shows the failing gRPC/RPC calls.
    Zallet and the merchant backend stay green: the other branch is not affected.
 5. Export a diagnostic report (JSON / Markdown) that reproduces the run.
@@ -69,7 +69,11 @@ cd frontend && npm install && npm run dev   # open http://localhost:5173 and pre
 
 The frontend runs a simulated Zebra / Zaino / Zallet regtest stack in the browser until the backend is connected. Details: [`frontend/README.md`](frontend/README.md).
 
-**Real stack:** see [`backend/README.md`](backend/README.md) (in progress), then start the frontend with `VITE_API_URL=http://localhost:8080/api`.
+**Backend integration** — Follow [the backend setup](backend/README.md) to start
+either the five-component demo API or the three-service Docker regtest stack.
+Open the frontend with `?api=http://127.0.0.1:8080/api`. From `backend/`, run
+`uv run --locked stacklab run zaino-zebra-cut --duration 5` against that API
+to generate a JSON report and a CI exit code.
 
 ## Docs
 

@@ -1,6 +1,6 @@
 [project]
 name = "stacklab-backend"
-version = "0.1.0"
+version = "0.2.0"
 requires-python = ">=3.10"
 dependencies = [
     "aiohttp>=3.12,<4",
@@ -17,3 +17,13 @@ asyncio_default_fixture_loop_scope = "function"
 
 [tool.ruff]
 extend-exclude = ["*_pb2.py"]
+
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["stacklab"]
+
+[project.scripts]
+stacklab = "stacklab.cli:main"

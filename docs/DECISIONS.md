@@ -53,3 +53,8 @@ Both regtest indexers now reach Zebra via a shared Toxiproxy latency control.
 Zaino has an additional switch for its independent outage. Live mode exposes
 `zaino-zebra-cut` and `zebra-slow-rpc`. The wallet still works independently
 of the external Zaino service. The demo also offers stall and network mismatch.
+
+**2026-12-19 · Codex (backend) · Reproduction command for exported reports.**
+The frontend's `stacklab run <scenario>` command is now available in the
+backend environment. Both JSON and Markdown exports include a command for
+the original duration. The local API must be running in the matching mode.

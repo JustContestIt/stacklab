@@ -41,6 +41,23 @@ for an early stop. JSON reports include baseline components, timeline,
 findings and up to ten failed samples. Storage is in memory for 50 runs and
 1,000 recent requests. Use one backend process per stack.
 
+## Reproduce a run or collect a CI report
+
+Keep the API running. In a second shell in `backend/`, run the scenario
+against the same mode as the original report.
+
+```sh
+uv run --locked stacklab run zaino-zebra-cut --duration 5 > report.json
+uv run --locked stacklab run zebra-slow-rpc --duration 10 --format md > report.md
+```
+
+To use the literal `stacklab run` command shown in exported reports, activate
+the environment with `source .venv/bin/activate`. Use `--port` if the API is
+on another local port. The runner prints the report to stdout. It exits
+with 0 for passed, 1 for a failed or stopped run and 2 for usage or API
+errors. A keyboard interrupt requests an early stop once the runner has
+received its run ID.
+
 ## Real regtest
 
 Live mode supports `zaino-zebra-cut` and `zebra-slow-rpc`. The stalled chain

@@ -131,3 +131,14 @@ node tests/http-client.mjs http://127.0.0.1:8080/api --regtest
 After editing the [lightwallet protocol](https://github.com/zcash/lightwallet-protocol/blob/main/walletrpc/service.proto)
 projection, regenerate the binding with
 `uv run --locked python -m grpc_tools.protoc -I. --python_out=. stacklab/lightd.proto`.
+
+## Automation
+
+`GET /api/diagnostics` includes `mode` as `demo` or `live-regtest`. Inspect it
+before reporting a result from the HTTP API as a real regtest run.
+
+To exercise every demo scenario from CI or a local shell, run
+`uv run --locked bash scripts/demo-reports.sh`. This starts a temporary
+demo backend on loopback port 18086, executes all four runs and saves JSON
+and Markdown for the same run IDs in `reports/`. Any failed scenario makes
+the script exit with a nonzero status. No Docker stack is required.

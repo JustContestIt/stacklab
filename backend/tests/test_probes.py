@@ -86,6 +86,7 @@ async def test_regtest_privacy_and_network(monkeypatch):
 async def test_live_fault(scenario, cause):
     async with TestClient(TestServer(create_app("regtest"))) as client:
         diagnostics = await (await client.get("/api/diagnostics")).json()
+        assert diagnostics["mode"] == "live-regtest"
         assert not diagnostics["findings"], diagnostics
         response = await client.post(
             f"/api/scenarios/{scenario}/run", json={"durationSec": 3}

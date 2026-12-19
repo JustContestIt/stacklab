@@ -73,3 +73,9 @@ after one second (half a second for a one-second run). Stopping before
 observation leaves detection time unset. The backend uses the same
 Zaino ↔ Zebra label as the mock. Verified with 16 Python tests and both
 frontend client modes, including live regtest cut and latency recovery.
+
+**2026-12-19 · Codex (frontend handoff) · Identify the API source in diagnostics.**
+GET /api/diagnostics now includes `mode` with values `demo` or `live-regtest`.
+This is an additive field. The frontend can distinguish simulated data served
+over HTTP from a Docker stack. For earlier backends, treat absent mode as
+unknown. The browser-only mock remains a separate frontend choice.

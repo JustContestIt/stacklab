@@ -49,6 +49,7 @@ async def test_demo(client):
         "degraded",
         "healthy",
     ]
+    assert data["mode"] == "demo"
     assert data["findings"][0]["linkId"] == CUT
     assert data["findings"][0]["title"] == "Zaino ↔ Zebra link down"
     calls = await (

@@ -54,7 +54,9 @@ def current(request):
 
 
 async def diagnostics(request):
-    return web.json_response(request.app[MONITOR].snapshot)
+    monitor = request.app[MONITOR]
+    mode = "live-regtest" if monitor.source.mode == "regtest" else "demo"
+    return web.json_response({**monitor.snapshot, "mode": mode})
 
 
 async def topology(request):

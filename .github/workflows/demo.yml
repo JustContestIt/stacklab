@@ -1,0 +1,43 @@
+name: StackLab demo reports
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scenarios:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv==0.6.2
+          uv sync --locked
+      - name: Run all four simulated faults
+        run: uv run --locked bash scripts/demo-reports.sh
+      - name: Save reports even if a scenario failed
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stacklab-demo-reports
+          path: backend/reports/
+          retention-days: 7
+          if-no-files-found: error
+      - name: Test backend and CLI
+        if: success() || failure()
+        run: uv run --locked python -m pytest -q

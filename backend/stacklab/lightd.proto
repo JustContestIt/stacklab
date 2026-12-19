@@ -1,0 +1,12 @@
+syntax = "proto3";
+package stacklab;
+
+// Read-only projection of cash.z.wallet.sdk.rpc.LightdInfo from
+// https://github.com/zcash/lightwallet-protocol/blob/main/walletrpc/service.proto
+message Info {
+  string version = 1;
+  string chain = 4;
+  uint64 sapling = 5;
+  uint64 height = 7;
+  uint64 estimated = 12;
+}

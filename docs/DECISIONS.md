@@ -35,3 +35,15 @@ Needed by the UI; all are additive and optional for the backend.
 
 **2026-12-19 · Claude (frontend) · Reports redact unified / sapling / transparent addresses, viewing keys and txids before export.**
 "Privacy-aware" in the pitch; reports are meant to be pasted into issues and CI logs.
+
+**2026-12-19 · Codex (backend) · Python, aiohttp and gRPC with two explicit modes.**
+Run `uv run --locked python -m stacklab` in `backend/` for all four v0.2 scenarios.
+The five-node graph matches the browser simulation. Open the frontend with
+`?api=http://127.0.0.1:8080/api`. The frontend HTTP client is exercised by
+`node tests/http-client.mjs` in `backend/` against a running demo server.
+
+**2026-12-19 · Codex (backend) · Only advertise supported scenarios in live regtest.**
+The pinned Z3 stack routes Zallet directly to Zebra. The indexer and wallet
+are separate branches. The inspector shows diagnostic probes, not arbitrary
+wallet traffic. Frontend clients should use GET /scenarios and display the
+returned list. Replace findings on every findings.updated event, including [].

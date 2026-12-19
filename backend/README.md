@@ -10,15 +10,17 @@ uv run --locked python -m stacklab
 ```
 
 The default **demo** mode uses simulated data and no containers. Look for
-`demo://` endpoints. The graph follows the README scenario. Cutting the link
-leaves Zebra healthy, marks Zaino down and degrades Zallet. Stop or expiry
+`demo://` endpoints. The graph follows the README scenario. The demo exposes all four scenarios from the frontend. Cutting the link
+leaves Zebra, Zallet and the merchant healthy while Zaino goes down and
+the light wallet becomes stale. Stop or expiry
 restores the graph.
 
-Use [contract v0.1](../docs/api-contract.md) at `http://127.0.0.1:8080/api`
+Use [contract v0.2](../docs/api-contract.md) at `http://127.0.0.1:8080/api`
 and `ws://127.0.0.1:8080/ws`. HTTP frontend origins on localhost and 127.0.0.1
 are allowed. Load diagnostics on connect and reconnect. WebSocket events are
-best effort and slow clients can miss old updates. Refresh diagnostics after
-a run to clear resolved findings.
+best effort and slow clients can miss old updates. Each probe cycle ends with a full
+`findings.updated` replacement, including an empty array after recovery.
+`GET /requests` returns the latest matching calls in chronological order.
 
 ```sh
 base=http://127.0.0.1:8080/api
@@ -32,14 +34,16 @@ curl -sS "$base/runs/RUN_ID/report?format=md"
 
 Runs last 1–300 seconds (default 30), plus probe and cleanup time. A second
 concurrent run or an unhealthy baseline returns HTTP 409. A pass requires an
-observed link failure while Zebra responds directly, followed by confirmed
-proxy restoration and healthy components. POST to `/api/runs/RUN_ID/stop`
+observation of the expected root cause during injection and healthy
+components after restoration. The report measures detection time from
+`fault_injected` to `root_cause_identified`. POST to `/api/runs/RUN_ID/stop`
 for an early stop. JSON reports include baseline components, timeline,
 findings and up to ten failed samples. Storage is in memory for 50 runs and
 1,000 recent requests. Use one backend process per stack.
 
 ## Real regtest
 
+Live mode currently exposes only the actual Zaino–Zebra cut.
 Use an isolated development host with Docker Compose v2.24.4+, Bash, Git,
 curl and OpenSSL. The helper checks out a pinned [Z3 stack](https://github.com/ZcashFoundation/z3/blob/e84ce9fd8e864ff0b2a8a62f6ce14392145db0fb/docs/regtest.md)
 in ignored directory `.z3/`. Reserve Compose project `stacklab-regtest` for
@@ -89,6 +93,8 @@ height estimate for a manually mined chain.
 uv run --locked python -m pytest -q
 uv run --locked ruff check .
 uv run --locked ruff format --check .
+# Node 24+, with the demo API running separately on 8080
+node tests/http-client.mjs
 # With the dedicated stack up and the backend stopped, cut its link for 3 seconds
 STACKLAB_TEST_REGTEST=1 uv run --locked python -m pytest -q
 ```

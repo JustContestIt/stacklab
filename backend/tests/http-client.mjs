@@ -1,0 +1,36 @@
+// Node 24+ can load the frontend TypeScript client directly.
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+import { HttpApi } from "../../frontend/src/api/http.ts";
+
+const client = new HttpApi(process.argv[2] ?? "http://127.0.0.1:8080/api");
+const scenarios = await client.getScenarios();
+assert.equal(scenarios.length, 4, "Run against the backend in demo mode");
+assert.equal((await client.getTopology()).components.length, 5);
+const events = [];
+const unsubscribe = client.subscribe((event) => events.push(event));
+try {
+  for (let n = 0; !events.length && n < 60; ++n) await sleep(50);
+  assert.ok(events.length, "no WebSocket events received");
+  for (const { id, expectedRootCause } of scenarios) {
+    events.length = 0;
+    const { runId } = await client.runScenario(id, 1);
+    const { findings } = await client.getDiagnostics();
+    assert.ok(findings.some(f => f.isRootCause && (f.linkId ?? f.componentId) === expectedRootCause));
+    for (let n = 0; n < 80; ++n) {
+      if (events.some(e => e.type === "run.updated" && e.data.runId === runId && e.data.status === "passed")) break;
+      await sleep(50);
+    }
+    assert.equal((await client.getRun(runId)).status, "passed");
+    assert.ok(events.some(e => e.type === "run.updated" && e.data.runId === runId && e.data.status === "passed"));
+    assert.deepEqual(events.filter(e => e.type === "findings.updated").at(-1)?.data, []);
+    assert.ok((await client.getRequests({ runId })).length);
+    assert.equal(JSON.parse(await client.getReport(runId, "json")).runId, runId);
+    assert.match(await client.getReport(runId, "md"), /Time to detect:/);
+    console.log(id, "passed");
+  }
+  const { runId } = await client.runScenario(scenarios[0].id);
+  assert.equal((await client.stopRun(runId)).status, "stopped");
+} finally {
+  unsubscribe();
+}

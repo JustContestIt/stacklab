@@ -7,8 +7,9 @@ import aiohttp
 import grpc
 from aiohttp import web
 
-from .monitor import SCENARIO, Monitor, markdown, public
+from .monitor import Monitor, markdown, public
 from .probes import Demo, Regtest
+from .scenarios import SCENARIOS
 
 MONITOR = web.AppKey("monitor", Monitor)
 
@@ -62,12 +63,12 @@ async def topology(request):
 
 
 async def scenarios(request):
-    return web.json_response([SCENARIO])
+    return web.json_response(
+        [SCENARIOS[key] for key in request.app[MONITOR].source.scenarios]
+    )
 
 
 async def start(request):
-    if request.match_info["scenario"] != SCENARIO["id"]:
-        raise web.HTTPNotFound()
     try:
         body = await request.json() if request.can_read_body else {}
     except ValueError:
@@ -75,7 +76,9 @@ async def start(request):
     duration = body.get("durationSec", 30) if isinstance(body, dict) else None
     if type(duration) is not int or not 1 <= duration <= 300:
         raise web.HTTPBadRequest(text="durationSec must be an integer from 1 to 300")
-    return web.json_response(await request.app[MONITOR].start(duration))
+    return web.json_response(
+        await request.app[MONITOR].start(duration, request.match_info["scenario"])
+    )
 
 
 async def stop(request):
@@ -110,7 +113,7 @@ async def requests(request):
         calls.append(call)
         if len(calls) == limit:
             break
-    return web.json_response(calls)
+    return web.json_response(calls[::-1])
 
 
 async def report(request):

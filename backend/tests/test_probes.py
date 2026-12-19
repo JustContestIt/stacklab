@@ -13,7 +13,7 @@ from stacklab.probes import CUT, Demo, Regtest, diagnose
 
 async def test_node_failure_is_not_link_failure():
     demo = Demo()
-    await demo.set_cut(True)
+    await demo.set_fault("zaino-zebra-cut")
     calls = await demo.sample()
     calls[0].update(error="timeout", status="timeout", response={})
     data = diagnose(demo, calls)
@@ -25,11 +25,11 @@ async def test_failed_restore_retried_at_shutdown():
     class Flaky(Demo):
         failures = 1
 
-        async def set_cut(self, cut):
+        async def set_fault(self, cut):
             if not cut and self.failures:
                 self.failures -= 1
                 raise asyncio.TimeoutError
-            await super().set_cut(cut)
+            await super().set_fault(cut)
 
     monitor = Monitor(Flaky())
     run = await monitor.start(10)
@@ -37,7 +37,7 @@ async def test_failed_restore_retried_at_shutdown():
     assert monitor.runs[run["runId"]]["status"] == "failed"
     assert monitor.restore_pending
     await monitor.close()
-    assert not monitor.source.cut
+    assert not monitor.source.fault
 
 
 async def test_regtest_privacy_and_network(monkeypatch):

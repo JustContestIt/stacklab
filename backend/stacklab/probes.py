@@ -13,9 +13,9 @@ import grpc
 from google.protobuf.message import DecodeError
 
 from .lightd_pb2 import Info
+from .scenarios import CUT, MISMATCH, OUTAGE, SCENARIOS, SLOW, STALL, WALLET
 
-CUT = "zaino->zebra"
-GRPC = "zallet->zaino"
+GRPC = "light-wallet->zaino"
 INFO = "/cash.z.wallet.sdk.rpc.CompactTxStreamer/GetLightdInfo"
 NETWORKS = {
     "main": "mainnet",
@@ -64,33 +64,63 @@ def capture(link, method, result, duration, error=None):
 
 class Demo:
     mode = "demo"
-    cut = False
-    endpoints: ClassVar = {key: "demo://" + key for key in ("zebra", "zaino", "zallet")}
+    scenarios = tuple(SCENARIOS)
+    fault = None
+    endpoints: ClassVar = {
+        key: "demo://" + key
+        for key in ("zebra", "zaino", "zallet", "light-wallet", "merchant")
+    }
 
-    async def set_cut(self, cut):
-        self.cut = cut
+    async def set_fault(self, scenario):
+        self.fault = scenario
 
     async def sample(self):
-        h = 200 + int(time.monotonic() // 3)
-        if not self.cut or not hasattr(self, "height"):
-            self.height = h
-        node = chain("regtest", h, h)
+        tip = 200 + int(time.monotonic() // 3)
+        cut = self.fault == OUTAGE
+        slow = self.fault == SLOW
+        mismatch = self.fault == MISMATCH
+        # Advance simulated chain time at injection so even short runs show lag.
+        if self.fault != STALL or not hasattr(self, "height"):
+            self.height = tip
+        if self.fault == STALL:
+            tip += 4
+        if not cut or not hasattr(self, "index_height"):
+            self.index_height = self.height
+        node = chain("regtest", self.height, tip)
         return [
             capture("probe->zebra", "getblockchaininfo", node, 4),
             capture(
                 CUT,
                 "getblockchaininfo",
-                {} if self.cut else node,
-                9,
-                "error" if self.cut else None,
+                {} if cut else node,
+                2309 if slow else 9,
+                "error" if cut else None,
             ),
-            capture(GRPC, "GetLightdInfo", chain("regtest", self.height, h), 12),
-            capture("probe->zallet", "getwalletinfo", {}, 6),
+            capture(
+                GRPC,
+                "GetLightdInfo",
+                chain("regtest", self.index_height, self.height),
+                12,
+            ),
+            capture(
+                "merchant->zallet",
+                "getwalletinfo",
+                {"network": "testnet" if mismatch else "regtest"},
+                6,
+            ),
+            capture(
+                WALLET,
+                "getblockchaininfo",
+                {} if mismatch else node,
+                2308 if slow else 8,
+                "error" if mismatch else None,
+            ),
         ]
 
 
 class Regtest:
     mode = "regtest"
+    scenarios = (OUTAGE,)
     endpoints: ClassVar = {
         "zebra": "http://127.0.0.1:29232",
         "zaino": "127.0.0.1:28137",
@@ -103,8 +133,8 @@ class Regtest:
         self.session = session
         self.info = channel.unary_unary(INFO, response_deserializer=Info.FromString)
 
-    async def set_cut(self, cut):
-        enabled = not cut
+    async def set_fault(self, scenario):
+        enabled = scenario is None
         async with self.session.post(
             self.control, json={"enabled": enabled}, allow_redirects=False
         ) as response:
@@ -205,7 +235,7 @@ class Regtest:
 
 
 def diagnose(source, calls):
-    direct, via, index, wallet = calls
+    direct, via, index, wallet = calls[:4]
     findings = []
     nodes = {}
     for key, call in zip(("zebra", "zaino", "zallet"), (direct, index, wallet)):
@@ -232,7 +262,7 @@ def diagnose(source, calls):
         if network:
             node["network"] = network
         if source.mode == "demo":
-            node.update(version="demo", network="regtest")
+            node.update(version="demo", network=network or "regtest")
         if call["error"]:
             node["health"] = "down"
             findings.append(
@@ -263,12 +293,12 @@ def diagnose(source, calls):
                     "componentId": key,
                     "title": "Sync lag",
                     "detail": "More than two blocks behind the reported tip",
-                    "isRootCause": False,
+                    "isRootCause": key == "zebra",
                 }
             )
 
     links = []
-    for call in (via, index) if source.mode == "demo" else (via,):
+    for call in (via, calls[4], index, wallet) if source.mode == "demo" else (via,):
         client, server = call["linkId"].split("->")
         link = {
             "id": call["linkId"],
@@ -306,10 +336,58 @@ def diagnose(source, calls):
                     "isRootCause": True,
                 },
             )
-    if nodes["zaino"]["health"] != "healthy" and source.mode == "demo":
-        nodes["zallet"]["health"] = "degraded"
-        if not index["error"]:
-            links[1]["health"] = "degraded"
+    if source.mode == "demo":
+        if all(link["latencyMs"] > 2000 for link in links[:2]):
+            nodes["zebra"]["health"] = "degraded"
+            findings.append(
+                {
+                    "severity": "warning",
+                    "componentId": "zebra",
+                    "title": "Slow Zebra RPC",
+                    "detail": "Both independent clients waited more than two seconds for Zebra.",
+                    "isRootCause": True,
+                }
+            )
+            for link in links[:2]:
+                link["health"] = "degraded"
+        if nodes["zebra"]["health"] != "healthy":
+            for key in ("zaino", "zallet"):
+                if nodes[key]["health"] == "healthy":
+                    nodes[key]["health"] = "degraded"
+        for name, call, dependency, link in (
+            ("Light wallet", index, "zaino", links[2]),
+            ("Merchant", wallet, "zallet", links[3]),
+        ):
+            key = link["from"]
+            if nodes[dependency]["health"] != "healthy":
+                link["health"] = "degraded"
+                findings.append(
+                    {
+                        "severity": "warning",
+                        "componentId": key,
+                        "title": f"{name} data may be stale",
+                        "detail": f"Check upstream service {dependency}.",
+                        "isRootCause": False,
+                    }
+                )
+            nodes[key] = {
+                "id": key,
+                "kind": "app",
+                "name": name,
+                "version": "demo",
+                "network": "regtest",
+                "endpoint": source.endpoints[key],
+                "health": link["health"],
+                "metrics": {"latencyMs": call["durationMs"]},
+                "lastCheckedAt": call["at"],
+            }
+    for key, node in nodes.items():
+        node["status"] = next(
+            (f["title"] for f in findings if f.get("componentId") == key),
+            node["health"],
+        )
+    if via["error"]:
+        nodes["zaino"]["status"] = "Cannot reach Zebra"
     return {
         "checkedAt": now(),
         "components": list(nodes.values()),

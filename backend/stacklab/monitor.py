@@ -1,19 +1,14 @@
 import asyncio
 import logging
 from collections import deque
+from datetime import datetime
 from uuid import uuid4
 
 import aiohttp
 from aiohttp import web
 
-from .probes import CUT, diagnose, now
-
-SCENARIO = {
-    "id": "zaino-zebra-cut",
-    "name": "Zaino loses link to Zebra",
-    "description": "Interrupt the Zaino to Zebra connection, then restore it.",
-    "targets": [CUT],
-}
+from .probes import diagnose, now
+from .scenarios import OUTAGE, SCENARIOS
 
 
 def record(run, event, detail):
@@ -38,7 +33,7 @@ class Monitor:
                 queue.get_nowait()
             queue.put_nowait({"type": kind, "data": data})
 
-    async def check(self):
+    async def check(self, *, detecting=True):
         calls = await self.source.sample()
         old = self.snapshot.get("findings", [])
         self.snapshot = diagnose(self.source, calls)
@@ -61,15 +56,40 @@ class Monitor:
             if self.active and finding not in self.active["findings"]:
                 self.active["findings"].append(finding)
 
-    async def set_cut(self, cut):
+        # Send the full replacement after incremental events, including an empty
+        # list on recovery. A reconnecting UI resynchronizes on its next tick.
+        self.publish("findings.updated", self.snapshot["findings"])
+        run = self.active
+        if run and detecting and "timeToDetectMs" not in run:
+            expected = run["expectedRootCause"]
+            for finding in self.snapshot["findings"]:
+                if finding["isRootCause"] and expected in (
+                    finding.get("componentId"),
+                    finding.get("linkId"),
+                ):
+                    record(run, "root_cause_identified", finding["title"])
+                    injected, detected = (
+                        datetime.fromisoformat(t["at"].replace("Z", "+00:00"))
+                        for t in run["timeline"][-2:]
+                    )
+                    run["timeToDetectMs"] = max(
+                        0, round((detected - injected).total_seconds() * 1000)
+                    )
+                    self.publish("run.updated", public(run))
+                    break
+
+    async def set_fault(self, scenario):
         try:
-            await self.source.set_cut(cut)
+            await self.source.set_fault(scenario)
         except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
             return False
-        self.restore_pending = cut
+        self.restore_pending = scenario is not None
         return True
 
-    async def start(self, duration):
+    async def start(self, duration, scenario=OUTAGE):
+        if scenario not in self.source.scenarios:
+            raise web.HTTPNotFound(text="Scenario unavailable in this mode")
+        definition = SCENARIOS[scenario]
         async with self.lock:
             if self.active or self.restore_pending:
                 raise web.HTTPConflict(
@@ -78,17 +98,19 @@ class Monitor:
             await self.check()
             if any(c["health"] != "healthy" for c in self.snapshot["components"]):
                 raise web.HTTPConflict(text="A healthy regtest baseline is required")
+            started = now()
             # Even a lost control response may have applied the change.
             self.restore_pending = True
-            if not await self.set_cut(True):
-                await self.set_cut(False)
+            if not await self.set_fault(scenario):
+                await self.set_fault(None)
                 raise web.HTTPBadGateway(text="Cannot confirm proxy state")
             self.deadline = asyncio.get_running_loop().time() + duration
             key = "run_" + uuid4().hex
             run = {
                 "runId": key,
-                "scenarioId": SCENARIO["id"],
-                "startedAt": now(),
+                "scenarioId": scenario,
+                "expectedRootCause": definition["expectedRootCause"],
+                "startedAt": started,
                 "status": "running",
                 "timeline": [],
                 "findings": [],
@@ -98,22 +120,32 @@ class Monitor:
             if len(self.runs) >= 50:
                 del self.runs[next(iter(self.runs))]
             self.active = self.runs[key] = run
-            record(run, "fault_injected", f"Cut {CUT} for {duration}s")
-            await self.check()
+            run["timeline"].append(
+                {"at": started, "event": "started", "detail": definition["name"]}
+            )
+            record(run, "fault_injected", f"{scenario} for {duration}s")
             self.publish("run.updated", public(run))
+            await self.check()
             return {"runId": key, "status": run["status"]}
 
     async def finish(self, stopped=False):
         run = self.active
-        restored = await self.set_cut(False)
+        restored = await self.set_fault(None)
         record(
             run,
             "fault_removed" if restored else "restore_failed",
-            "Proxy enabled" if restored else "Could not confirm recovery. Retrying.",
+            "Fault removed" if restored else "Could not confirm recovery. Retrying.",
         )
-        await self.check()
-        observed = any(f.get("linkId") == CUT for f in run["findings"])
+        await self.check(detecting=False)
+        observed = "timeToDetectMs" in run
         recovered = all(c["health"] == "healthy" for c in self.snapshot["components"])
+        record(
+            run,
+            "recovered" if recovered and restored else "not_recovered",
+            "All probes healthy"
+            if recovered and restored
+            else "Recovery not confirmed",
+        )
         status = "failed"
         if restored:
             if stopped:
@@ -132,12 +164,12 @@ class Monitor:
                     await self.finish()
                 else:
                     if self.restore_pending and not self.active:
-                        await self.set_cut(False)
+                        await self.set_fault(None)
                     await self.check()
             await asyncio.sleep(1)
 
     async def close(self):
-        if self.restore_pending and not await self.set_cut(False):
+        if self.restore_pending and not await self.set_fault(None):
             logging.getLogger(__name__).error(
                 "Restore failed. Enable stacklab-zebra in Toxiproxy manually."
             )
@@ -156,6 +188,10 @@ def markdown(report):
         f"# StackLab {report['runId']}",
         f"Mode: {report['mode']}",
         f"Scenario: {report['scenarioId']} ({report['status']})",
+        f"Expected cause: {report['expectedRootCause']}",
+        f"Time to detect: {report['timeToDetectMs']} ms"
+        if "timeToDetectMs" in report
+        else "Expected cause not detected",
         "",
         "## Environment",
     ]

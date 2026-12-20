@@ -36,9 +36,11 @@ The same flow runs against a **real Zebra + Zaino + Zallet regtest stack** in Do
 | Name | Role |
 |---|---|
 | Nikita ([@JustContestIt](https://github.com/JustContestIt)) | Frontend, product, demo, documentation |
-| Nikita (second team member) | Backend, probes, regtest stack, CLI and CI |
+| Nikita (@NikitaBorsov) | Backend, probes, regtest stack, CLI and CI |
+| Ayazhan (@ayojannn) | Team member |
+| Aigerim (@aigeraaigera2) | Team member |
 
-We built StackLab with AI coding agents (Claude Code on the frontend, Codex on the backend), coordinating through an API contract and a decisions log ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
+The two Nikitas built the code with AI coding agents (Claude Code on the frontend, Codex on the backend), coordinating through an API contract and a decisions log ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 
 ## 2. Project description
 

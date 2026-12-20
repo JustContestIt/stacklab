@@ -128,4 +128,4 @@ Zebra's default `[::]` listener panics on hosts without IPv6; regtest does not n
 **2026-12-20 · Claude · README reworked after outside feedback.**
 Added a plain problem statement before the 60-second walkthrough, said who removes faults (StackLab, in test runs; the developer, for real incidents), clarified that Z3 is the Zcash Foundation Docker stack and not the Z3 solver, added the manual steps StackLab replaces, an alternatives assessment (marked as ours, no invented numbers), required access and inputs, observed test results with run counts, the demo video in `docs/media/`, and links to all READMEs near the top.
 
-Team: both members are named Nikita. Nikita (@JustContestIt) drove the frontend with Claude; the second Nikita drove the backend with Codex.
+Team: Nikita (@JustContestIt) drove the frontend with Claude; Nikita (@NikitaBorsov) drove the backend with Codex; Ayazhan (@ayojannn) and Aigerim (@aigeraaigera2) are also on the team.

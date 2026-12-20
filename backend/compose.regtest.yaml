@@ -1,6 +1,9 @@
 # Overlay for ZcashFoundation/z3. Run from the Z3 checkout (see README).
 services:
   zebra:
+    environment:
+      # IPv4 listener: Zebra's default [::] fails on hosts without IPv6.
+      ZEBRA_NETWORK__LISTEN_ADDR: "0.0.0.0:18233"
     ports: !override
       - "127.0.0.1:29232:18232"
       - "127.0.0.1:28080:8080"

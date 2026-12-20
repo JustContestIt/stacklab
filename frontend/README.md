@@ -36,5 +36,5 @@ To use the real backend, set `VITE_API_URL` (see `.env.example`) or open the pag
 3. The Zaino → Zebra link goes red, Zaino goes down, the light wallet goes stale.
    Diagnosis shows **Root cause: Zaino ↔ Zebra link down** and lists the rest as symptoms.
 4. Tick **Errors only** in the inspector and click a failed `getblockchaininfo` to see the payload and error.
-5. After ~20 s the fault is removed, the stack recovers, the run is marked **PASSED**.
-6. Click **Export report (.md)**.
+5. After ~15 s the fault is removed, the stack recovers, the run is marked **PASSED**.
+6. Click **View report** (Markdown or JSON, copy or download).

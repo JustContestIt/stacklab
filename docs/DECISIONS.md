@@ -106,3 +106,21 @@ verified the combined production build in Chrome after multiple updates.
 
 An older server without mode gets the neutral BACKEND label. Opt-in live
 mining adds the third regtest scenario.
+
+**2026-12-20 · Nikita · We finish the project ourselves (frontend and backend) without waiting for Codex.**
+Deadline is 23:59 UTC+5 on 2026-12-20.
+
+**2026-12-20 · Claude · README follows the buildz.cash template (Team, Description, Zcash integration, Installation, Running, Testing, Limitations) plus a "Judge it in 60 seconds" section and screenshots in `docs/img/`.**
+Judges must be able to install, run and test without contacting us.
+
+**2026-12-20 · Claude · Demo video is recorded from the real Z3 regtest stack (Zebra 6.2.3, Zaino 0.6.0, Zallet 0.1.0-beta.1), with on-screen captions instead of a voice-over.**
+"Use of Zcash" is 25% of the score, so the video leads with live scenarios (cut, latency) and only then shows the simulated config-mismatch scenario and the CLI. All three live scenarios passed (time to detect ≈1.0 s cut, ≈3.3 s latency, ≈1.0 s stall).
+
+**2026-12-20 · Claude · UI runs scenarios for 15 s (was 20 s mock / 30 s backend default).**
+Long enough to read the diagnosis, short enough for a demo.
+
+**2026-12-20 · Claude · Graph fit-view is capped at zoom 1.**
+The three-node live graph was zoomed so far that nodes overlapped the hint text.
+
+**2026-12-20 · Claude · Compose overlay forces Zebra's P2P listener to IPv4 (`0.0.0.0:18233`).**
+Zebra's default `[::]` listener panics on hosts without IPv6; regtest does not need IPv6. Hosts without outbound DNS also need `initial_testnet_peers = []` in the generated Zebra config (documented under Limitations, not committed, since normal hosts don't need it).

@@ -111,7 +111,7 @@ export function useStackLab(): StackState {
   const runScenario = useCallback(
     async (id: string) => {
       try {
-        await api.runScenario(id);
+        await api.runScenario(id, 15);
       } catch (e) {
         setError(String(e));
       }

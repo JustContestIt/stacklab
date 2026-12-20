@@ -157,7 +157,7 @@ export function StackGraph(props: {
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
-      fitViewOptions={{ padding: 0.18 }}
+      fitViewOptions={{ padding: 0.18, maxZoom: 1 }}
       minZoom={0.4}
       maxZoom={1.6}
       forceColorMode="dark"

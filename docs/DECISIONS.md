@@ -6,10 +6,10 @@ Format: `YYYY-MM-DD · who · decision`, then one or two lines of why.
 
 ---
 
-**2026-12-19 · Nikita + teammate · Track: Developer tools & infrastructure (buildz.cash).**
+**2026-12-19 · Nikita (@JustContestIt) + Nikita (backend) · Track: Developer tools & infrastructure (buildz.cash).**
 Project: StackLab, a visual integration testing and debugging workspace for Zebra / Zaino / Zallet stacks.
 
-**2026-12-19 · Nikita + teammate · Split: frontend = Nikita's side (Claude), backend = teammate's side (Codex).**
+**2026-12-19 · Nikita (@JustContestIt) + Nikita (backend) · Split: frontend = Nikita @JustContestIt (with Claude), backend = Nikita, second team member (with Codex).**
 The two halves meet only at `docs/api-contract.md`, so both can work in parallel.
 
 **2026-12-19 · Claude (frontend) · React + TypeScript + Vite, graph with React Flow (`@xyflow/react`).**
@@ -36,30 +36,30 @@ Needed by the UI; all are additive and optional for the backend.
 **2026-12-19 · Claude (frontend) · Reports redact unified / sapling / transparent addresses, viewing keys and txids before export.**
 "Privacy-aware" in the pitch; reports are meant to be pasted into issues and CI logs.
 
-**2026-12-19 · Codex (backend) · Python, aiohttp and gRPC with two explicit modes.**
+**2026-12-19 · Nikita / Codex (backend) · Python, aiohttp and gRPC with two explicit modes.**
 Run `uv run --locked python -m stacklab` in `backend/` for all four v0.2 scenarios.
 The five-node graph matches the browser simulation. Open the frontend with
 `?api=http://127.0.0.1:8080/api`. The frontend HTTP client is exercised by
 `node tests/http-client.mjs` in `backend/` against a running demo server.
 
-**2026-12-19 · Codex (backend) · Only advertise supported scenarios in live regtest.**
+**2026-12-19 · Nikita / Codex (backend) · Only advertise supported scenarios in live regtest.**
 The pinned Z3 stack routes Zallet directly to Zebra. The indexer and wallet
 are separate branches. The inspector shows diagnostic probes, not arbitrary
 wallet traffic. Frontend clients should use GET /scenarios and display the
 returned list. Replace findings on every findings.updated event, including [].
 
-**2026-12-19 · Codex (backend) · Live latency and link isolation.**
+**2026-12-19 · Nikita / Codex (backend) · Live latency and link isolation.**
 Both regtest indexers now reach Zebra via a shared Toxiproxy latency control.
 Zaino has an additional switch for its independent outage. Live mode exposes
 `zaino-zebra-cut` and `zebra-slow-rpc`. The wallet still works independently
 of the external Zaino service. The demo also offers stall and network mismatch.
 
-**2026-12-19 · Codex (backend) · Reproduction command for exported reports.**
+**2026-12-19 · Nikita / Codex (backend) · Reproduction command for exported reports.**
 The frontend's `stacklab run <scenario>` command is now available in the
 backend environment. Both JSON and Markdown exports include a command for
 the original duration. The local API must be running in the matching mode.
 
-**2026-12-19 · Codex (integration) · Retain measured graph dimensions across probe updates.**
+**2026-12-19 · Nikita / Codex (integration) · Retain measured graph dimensions across probe updates.**
 Chrome showed hidden nodes and no edges after replacing controlled node data.
 The isolated StackGraph fix retains measurements by component ID. Verified
 the production build with three live nodes and two links, and five simulated
@@ -67,27 +67,27 @@ nodes and four links. To reproduce, leave the page open through several
 polls and run the outage. Check that nodes stay visible and the root-cause
 label appears on the Zaino to Zebra link, then clears after recovery.
 
-**2026-12-19 · Codex (PR review) · Observe faults on the next probe cycle.**
+**2026-12-19 · Nikita / Codex (PR review) · Observe faults on the next probe cycle.**
 POST starts the run and publishes its initial timeline. The poller samples
 after one second (half a second for a one-second run). Stopping before
 observation leaves detection time unset. The backend uses the same
 Zaino ↔ Zebra label as the mock. Verified with 16 Python tests and both
 frontend client modes, including live regtest cut and latency recovery.
 
-**2026-12-19 · Codex (frontend handoff) · Identify the API source in diagnostics.**
+**2026-12-19 · Nikita / Codex (frontend handoff) · Identify the API source in diagnostics.**
 GET /api/diagnostics now includes `mode` with values `demo` or `live-regtest`.
 This is an additive field. The frontend can distinguish simulated data served
 over HTTP from a Docker stack. For earlier backends, treat absent mode as
 unknown. The browser-only mock remains a separate frontend choice.
 
-**2026-12-19 · Codex (regtest) · Opt-in controlled stall.**
+**2026-12-19 · Nikita / Codex (regtest) · Opt-in controlled stall.**
 Use `--mode regtest --allow-regtest-mining` for a third live scenario.
 The test verifies local advancement, observes a stationary tip with working
 RPC, then confirms advancement again. Two disposable blocks are generated.
 Ordinary idle regtest chains produce no stall alert. Wallet network mismatch
 remains simulated. Always build the picker from GET /scenarios.
 
-**2026-12-19 · Codex (CI) · Four demo scenarios with downloadable reports.**
+**2026-12-19 · Nikita / Codex (CI) · Four demo scenarios with downloadable reports.**
 The StackLab demo reports workflow runs on PRs into main, pushes to main,
 or manual dispatch. It uses read-only contents access and uploads a
 `stacklab-demo-reports` artifact with JSON and Markdown pairs for seven days.
@@ -127,3 +127,5 @@ Zebra's default `[::]` listener panics on hosts without IPv6; regtest does not n
 
 **2026-12-20 · Claude · README reworked after outside feedback.**
 Added a plain problem statement before the 60-second walkthrough, said who removes faults (StackLab, in test runs; the developer, for real incidents), clarified that Z3 is the Zcash Foundation Docker stack and not the Z3 solver, added the manual steps StackLab replaces, an alternatives assessment (marked as ours, no invented numbers), required access and inputs, observed test results with run counts, the demo video in `docs/media/`, and links to all READMEs near the top.
+
+Team: both members are named Nikita. Nikita (@JustContestIt) drove the frontend with Claude; the second Nikita drove the backend with Codex.

@@ -208,7 +208,7 @@ Manual check: follow [Judge it in 60 seconds](#judge-it-in-60-seconds). Every sc
 | CI workflow, 4 simulated scenarios each run | 4 runs on main/PR commits | 4 of 4 green |
 | Live Z3 regtest via CLI: cut / latency / stall | 1 run each | 3 of 3 passed; time to detect 1004 ms / 3306 ms / 1005 ms |
 | Live Z3 regtest via CLI: cut, Markdown report | 1 run | passed, 1003 ms |
-| Live Z3 regtest in the UI while recording the video and screenshots: cut, latency | 3 runs | all diagnosed correctly; cut runs passed (latency run was stopped early for the video) |
+| Live Z3 regtest in the UI while recording the video and screenshots: cut, latency | several runs (not counted exactly) | root cause shown correctly each time; cut runs passed (latency runs were stopped early for the video) |
 | Browser simulation, all 4 scenarios in headless Chrome | 1 run each | 4 of 4 passed |
 | Backend demo API with the UI in headless Chrome: cut | 1 run | passed |
 

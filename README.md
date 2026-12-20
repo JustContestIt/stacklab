@@ -9,17 +9,23 @@ Built for [buildz.cash](https://buildz.cash/), track **Developer tools & infrast
 *Above: a real Zcash regtest stack in Docker. Toxiproxy cut the Zaino → Zebra RPC path; StackLab marks the link as the root cause within about a second, lists Zaino's failing gRPC probe as a symptom and shows the failing calls.*
 
 **Try it in the browser, nothing to install:** https://claude.ai/artifact/B4GD8WH1P5hFZzdR9tFeoN (press **▶ Run demo**).
+**Demo video (1:29):** [docs/media/stacklab-demo.mp4](docs/media/stacklab-demo.mp4), recorded on the live regtest stack.
+**More docs:** [frontend/README.md](frontend/README.md) · [backend/README.md](backend/README.md) · [API contract](docs/api-contract.md) · [decisions log](docs/DECISIONS.md)
 
 ---
 
 ## Judge it in 60 seconds
+
+**The problem in one paragraph.** A Zcash app never talks to "the blockchain" directly. It talks to a wallet (Zallet) or an indexer (Zaino), which talk to a full node (Zebra). When the app shows a wrong balance or stops syncing, any of these pieces, or the connection between two of them, can be the cause, and each one usually still says it is "running". Finding which one means checking several services and their logs by hand. StackLab shows the whole chain on one screen, checks every piece and every connection each second, and names the one that actually broke.
+
+**What you will see.** StackLab can also break things on purpose, like a test: it injects a fault, checks it finds the right cause, then removes the fault itself and checks that everything recovers.
 
 1. Open the hosted demo above, or run `cd frontend && npm ci && npm run dev` and open http://localhost:5173.
 2. Everything is green: five components, live sync height and latency, RPC and gRPC calls streaming into the inspector.
 3. Press **▶ Run demo** ("Zaino loses link to Zebra").
 4. In about one second the Zaino → Zebra link turns red and **Diagnosis** says **Root cause: Zaino ↔ Zebra link down**. Zaino and the light wallet are listed as symptoms; the Zallet branch stays green.
 5. Tick **Errors only** in the inspector and click a failed `getblockchaininfo` to see the request and the `ECONNREFUSED` error.
-6. After 15 s the fault is removed, the stack recovers and the run is marked **PASSED**. Click **View report** for the redacted Markdown or JSON report.
+6. After 15 s **StackLab removes the fault it injected** (this is a test run, so it cleans up after itself), the stack recovers and the run is marked **PASSED**. Click **View report** for the redacted Markdown or JSON report.
 
 The same flow runs against a **real Zebra + Zaino + Zallet regtest stack** in Docker: see [Running the project](#5-running-the-project), option C.
 
@@ -30,13 +36,15 @@ The same flow runs against a **real Zebra + Zaino + Zallet regtest stack** in Do
 | Name | Role |
 |---|---|
 | Nikita ([@JustContestIt](https://github.com/JustContestIt)) | Frontend, product, demo, documentation |
-| _teammate_ | Backend, probes, regtest stack, CLI and CI |
+| _teammate (name to be added)_ | Backend, probes, regtest stack, CLI and CI |
 
 We built StackLab with AI coding agents (Claude Code on the frontend, Codex on the backend), coordinating through an API contract and a decisions log ([`docs/DECISIONS.md`](docs/DECISIONS.md)).
 
 ## 2. Project description
 
 **Problem.** A Zcash app depends on a chain of services: Zebra (full node), Zaino (indexer and lightwalletd-compatible gRPC server), Zallet (wallet), and the app or SDK on top. Each can look healthy on its own while the integration is broken: an indexer that silently stopped following the node, a wallet configured for the wrong network, an RPC path that is slow only through one client. Today you find this by reading four sets of logs.
+
+**What "Z3" means here.** Z3 is the Zcash Foundation's [Docker Compose stack](https://github.com/ZcashFoundation/z3) that runs Zebra, Zaino and Zallet together. It is **not** the Z3 SMT solver; StackLab does no formal verification. It tests the running services, the way an integration test does.
 
 **Users.** Developers building wallets, payment backends and services on the Zebra / Zaino / Zallet stack, and the people who run that stack in CI.
 
@@ -70,12 +78,53 @@ We built StackLab with AI coding agents (Claude Code on the frontend, Codex on t
 |---|---|
 | ![Zallet configured for testnet on a regtest stack](docs/img/config-mismatch.png) | ![Redacted diagnostic report](docs/img/report.png) |
 
+**How StackLab is used in practice.**
+
+- **Testing (what the scenarios do).** StackLab injects a fault, verifies its diagnosis, removes the fault and verifies recovery. Nobody has to fix anything; the run is a pass/fail check, for example in CI before a release.
+- **Debugging a real problem.** When something breaks on its own, StackLab does not fix it. It shows the developer *which* component or link failed (root cause), *what* depends on it (symptoms), the exact failing calls with their errors, and a report to attach to an issue. The developer then fixes that one component, for example restarts Zaino, corrects Zallet's network setting or looks at Zebra's RPC load.
+
+**Why a developer would use it: the manual steps it replaces.**
+
+| Without StackLab | With StackLab |
+|---|---|
+| Check each service one by one (`curl` Zebra, `grpcurl` Zaino, query Zallet) | All services and links are probed every second on one screen |
+| Compare heights and networks between services by hand | Zaino vs Zebra height, network and activation heights are compared automatically |
+| Read several logs to guess which failure caused the others | The dependency graph separates the root cause from its symptoms |
+| Copy errors and versions into an issue, removing addresses by hand | A report with versions, timeline, failing calls and redacted addresses is one click away |
+| Reproduce an outage by stopping containers or editing configs | Run a named scenario; the same scenario runs in CI with an exit code |
+
+We have not measured the time saved with users yet, so we give no minute figures.
+
+**Market and alternatives (our assessment, not measured data).**
+
+- *Demand.* The Zcash stack is moving from zcashd to Zebra + Zaino + Zallet, so wallet and service developers are integrating new components and need to see how they fail together.
+- *What exists.* Each component has its own logs and RPC; Z3 ships Prometheus/Grafana/Jaeger profiles for metrics and tracing; generic tools exist for fault injection (Toxiproxy) and API calls (curl, grpcurl). Component repositories have their own test suites.
+- *Gap.* We did not find a tool that combines a Zcash-aware dependency graph, root-cause separation and scripted Zcash failure scenarios with pass/fail results. Metrics dashboards show that something is red; they do not say which red thing caused the others, and they do not inject faults.
+- *Growth.* The tool grows with the number of teams running the new stack: more scenarios (reorgs, mempool, version skew), testnet and mainnet support, and passive capture of app traffic.
+
 ## 3. Zcash integration
 
 - **Runs the real Zcash stack.** Live mode drives the Zcash Foundation's [Z3](https://github.com/ZcashFoundation/z3) regtest stack (Zebra 6.2.3, Zaino 0.6.0, Zallet 0.1.0-beta.1) pinned to a fixed revision, with Toxiproxy on the Zaino → Zebra and Zallet → Zebra JSON-RPC paths.
 - **Speaks the Zcash protocols.** Zebra and Zallet are probed over JSON-RPC (`getblockchaininfo`, `getwalletinfo`). Zaino is probed over the lightwalletd gRPC `CompactTxStreamer` service (`GetLightdInfo`), using a projection of the official [lightwallet-protocol](https://github.com/zcash/lightwallet-protocol).
 - **Zcash-specific checks.** Zaino's height against Zebra's tip, network identity and early activation heights (catches a wallet or indexer pointed at the wrong network), RPC latency per client path, and a controlled tip stall on a disposable regtest chain.
 - **What stays private.** StackLab only reads health data: network, heights, versions, success or failure. It never reads seeds or spending keys and never sends funds. Reports redact unified, Sapling and transparent addresses, viewing keys and txids, so they can be attached to public issues and CI logs. The API and the regtest ports bind to `127.0.0.1` only, so only the developer's machine can reach them. Only regtest funds exist in the stack.
+
+**Access and inputs StackLab needs.**
+
+- No keys, seeds, passwords or API tokens, and no access to funds.
+- Live mode: Docker on the developer's machine. `./regtest.sh` starts the Z3 stack and StackLab connects to it on fixed local ports: Zebra JSON-RPC `127.0.0.1:29232`, Zaino gRPC `127.0.0.1:28137`, Zallet JSON-RPC `127.0.0.1:50232`, Toxiproxy control `127.0.0.1:28474`. It uses Z3's development RPC credentials.
+- Pointing StackLab at your own existing stack (custom endpoints) is not supported yet; see Limitations.
+- Example input and output, from the CLI:
+
+```bash
+$ uv run --locked stacklab run zaino-zebra-cut --duration 4 --format md
+Scenario: zaino-zebra-cut (passed)
+Expected cause: zaino->zebra
+Time to detect: 1003 ms
+...
+$ echo $?
+0
+```
 
 ## 4. Installation
 
@@ -151,7 +200,19 @@ Manual check: follow [Judge it in 60 seconds](#judge-it-in-60-seconds). Every sc
 | Zebra stops syncing | tip stops advancing | Zebra | all (live: with mining allowed) |
 | Zallet configured for the wrong network | Zallet set to testnet on regtest | Zallet configuration | simulated |
 
-On our run against the live stack all three live scenarios passed, with time to detect of about 1.0 s (cut, stall) and 3.3 s (latency, which needs a slow sample to complete).
+**Results we have actually observed** (counts are runs we did, not a benchmark):
+
+| What | Runs | Result |
+|---|---|---|
+| Backend test suite (`pytest`) | latest run | 15 passed, 3 skipped (live-regtest tests are opt-in) |
+| CI workflow, 4 simulated scenarios each run | 4 runs on main/PR commits | 4 of 4 green |
+| Live Z3 regtest via CLI: cut / latency / stall | 1 run each | 3 of 3 passed; time to detect 1004 ms / 3306 ms / 1005 ms |
+| Live Z3 regtest via CLI: cut, Markdown report | 1 run | passed, 1003 ms |
+| Live Z3 regtest in the UI while recording the video and screenshots: cut, latency | 3 runs | all diagnosed correctly; cut runs passed (latency run was stopped early for the video) |
+| Browser simulation, all 4 scenarios in headless Chrome | 1 run each | 4 of 4 passed |
+| Backend demo API with the UI in headless Chrome: cut | 1 run | passed |
+
+This is a small sample; we have not run long soak tests or measured false positives.
 
 ## 7. Project limitations
 
@@ -160,6 +221,8 @@ On our run against the live stack all three live scenarios passed, with time to 
 - **Request inspector in live mode** shows StackLab's own probe calls, not passive capture of arbitrary wallet or app traffic.
 - **Light wallet and merchant backend** nodes exist only in the simulated modes; the live graph has Zebra, Zaino and Zallet.
 - **Root-cause analysis** is rule-based over the dependency graph and covers the failure classes above; it is not a general anomaly detector.
+- **No custom endpoints yet.** Live mode targets the Z3 regtest stack on fixed local ports; connecting to an arbitrary existing stack needs configuration we have not built.
+- **No static image export.** Reports are Markdown and JSON; there is no PNG/PDF snapshot of the graph yet (a browser screenshot of the page is the workaround).
 - **Regtest only.** Testnet and mainnet stacks are not supported yet.
 - The API and the Toxiproxy control port have no authentication and are meant for local development hosts only.
 - **Hosts without IPv6 or without outbound DNS:** Zebra may fail to bind `[::]` or wait for seed peers. The compose overlay forces an IPv4 listener; on a host without DNS, add `initial_testnet_peers = []` to `.z3/config/regtest/zebra.toml`.

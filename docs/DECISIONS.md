@@ -124,3 +124,6 @@ The three-node live graph was zoomed so far that nodes overlapped the hint text.
 
 **2026-12-20 · Claude · Compose overlay forces Zebra's P2P listener to IPv4 (`0.0.0.0:18233`).**
 Zebra's default `[::]` listener panics on hosts without IPv6; regtest does not need IPv6. Hosts without outbound DNS also need `initial_testnet_peers = []` in the generated Zebra config (documented under Limitations, not committed, since normal hosts don't need it).
+
+**2026-12-20 · Claude · README reworked after outside feedback.**
+Added a plain problem statement before the 60-second walkthrough, said who removes faults (StackLab, in test runs; the developer, for real incidents), clarified that Z3 is the Zcash Foundation Docker stack and not the Z3 solver, added the manual steps StackLab replaces, an alternatives assessment (marked as ours, no invented numbers), required access and inputs, observed test results with run counts, the demo video in `docs/media/`, and links to all READMEs near the top.
